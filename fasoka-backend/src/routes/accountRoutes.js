@@ -5,12 +5,17 @@ const upload = require('../middleware/upload');
 const {
   getMe, accepterConditions, updateProfile, uploadAvatar, deleteAvatar, demanderCode, confirmerCode,
 } = require('../controllers/accountController');
+const { listerFavoris, idsFavoris } = require('../controllers/favorisController');
 
 // Profil
 router.get('/me', requireAuth, getMe);
 // Acceptation de la politique de confidentialité et des conditions d'utilisation
 router.post('/accept-conditions', requireAuth, accepterConditions);
 router.patch('/profile', requireAuth, updateProfile);
+
+// Produits favoris du compte
+router.get('/favoris', requireAuth, listerFavoris);
+router.get('/favoris/ids', requireAuth, idsFavoris);
 
 // Photo de profil (champ multipart attendu : "image")
 router.post('/avatar', requireAuth, upload.single('image'), uploadAvatar);
