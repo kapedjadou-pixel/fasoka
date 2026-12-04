@@ -1,5 +1,7 @@
 const crypto = require('crypto');
 const db = require('../config/database');
+const { isUuid } = require('../middleware/auth');
+const { SELECT_PRODUIT, GROUPE_PRODUIT } = require('../services/produitsSql');
 
 // Contrôle les champs fournis (ceux qui sont undefined/null sont ignorés).
 // Retourne un message d'erreur, ou null si tout est valide.
@@ -110,21 +112,7 @@ async function categories(req, res, next) {
 
 // ---------- Fil des produits de l'accueil ----------
 
-// Requête commune : produit + boutique + photos (dans l'ordre choisi) + ventes des 30 derniers jours (commandes livrées)
-const SELECT_PRODUIT = `
-  SELECT p.*, s.nom_boutique, s.ville, s.badge_verifie, s.logo_url AS boutique_logo,
-         COALESCE(json_agg(pi.image_url ORDER BY pi.ordre, pi.id) FILTER (WHERE pi.image_url IS NOT NULL), '[]') AS images,
-         v.ventes_30j
-  FROM products p
-  JOIN shops s ON s.id = p.shop_id
-  LEFT JOIN product_images pi ON pi.product_id = p.id
-  LEFT JOIN LATERAL (
-    SELECT COALESCE(SUM(oi.quantite), 0)::int AS ventes_30j
-    FROM order_items oi JOIN orders o ON o.id = oi.order_id
-    WHERE oi.product_id = p.id AND o.statut = 'livree' AND o.updated_at > NOW() - INTERVAL '30 days'
-  ) v ON TRUE`;
-const GROUPE_PRODUIT = 'GROUP BY p.id, s.id, v.ventes_30j';
-
+// Requête commune (produit + boutique + photos + ventes 30 jours) : voir services/produitsSql.js
 const GRAINE_VALIDE = /^[A-Za-z0-9_-]{1,64}$/;
 const TRIS = ['melange', 'recents', 'prix_asc', 'prix_desc', 'populaires'];
 const TAILLE_PAGE_DEFAUT = 24;
@@ -330,6 +318,32 @@ async function suggestions(req, res, next) {
   }
 }
 
+// GET /api/products/:productId/similaires - Produits de la même catégorie (en stock), les plus vendus d'abord.
+// Un produit sans catégorie n'a pas de produits similaires : la liste est vide.
+async function similaires(req, res, next) {
+  try {
+    const { productId } = req.params;
+    if (!isUuid(productId)) return res.status(404).json({ error: 'Produit introuvable.' });
+
+    const base = await db.query(`SELECT categorie FROM products WHERE id = $1 AND actif = TRUE`, [productId]);
+    if (base.rows.length === 0) return res.status(404).json({ error: 'Produit introuvable.' });
+    const categorie = base.rows[0].categorie;
+    if (!categorie || !categorie.trim()) return res.json([]);
+
+    const result = await db.query(
+      `${SELECT_PRODUIT}
+       WHERE p.actif = TRUE AND p.id <> $1 AND p.categorie = $2 AND p.stock_quantite > 0
+       ${GROUPE_PRODUIT}
+       ORDER BY v.ventes_30j DESC, p.created_at DESC
+       LIMIT 10`,
+      [productId, categorie]
+    );
+    res.json(result.rows);
+  } catch (err) {
+    next(err);
+  }
+}
+
 // GET /api/products/villes - Villes des boutiques qui ont des produits en vente, avec le nombre de produits
 async function villes(req, res, next) {
   try {
@@ -399,5 +413,5 @@ async function deleteProduct(req, res, next) {
 }
 
 module.exports = {
-  createProduct, listShopProducts, getProduct, categories, feed, accueil, suggestions, villes, updateProduct, stockAlerts, deleteProduct,
+  createProduct, listShopProducts, getProduct, categories, feed, accueil, suggestions, villes, similaires, updateProduct, stockAlerts, deleteProduct,
 };
