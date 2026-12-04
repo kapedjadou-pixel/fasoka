@@ -72,7 +72,7 @@ function LigneMenu({ libelle, icone, onPress, derniere }) {
   return onPress ? <TouchableOpacity onPress={onPress}>{contenu}</TouchableOpacity> : contenu;
 }
 
-export default function ProfileScreen() {
+export default function ProfileScreen({ navigation }) {
   const { user, deconnexion, mettreAJourUtilisateur } = useAuth();
   const [vue, setVue] = useState('accueil'); // 'accueil' | 'modifier' | 'securite' | 'apropos'
   const [envoiPhoto, setEnvoiPhoto] = useState(false);
@@ -154,7 +154,7 @@ export default function ProfileScreen() {
       </TouchableOpacity>
 
       <View style={styles.liste}>
-        <LigneMenu libelle="Mes favoris" icone="heart-outline" />
+        <LigneMenu libelle="Mes favoris" icone="heart-outline" onPress={() => navigation.navigate('Accueil', { favoris: Date.now() })} />
         <LigneMenu libelle="Sécurité" icone="shield-checkmark-outline" onPress={() => setVue('securite')} />
         <LigneMenu libelle="Notifications" icone="notifications-outline" />
         <LigneMenu libelle="Aide" icone="help-circle-outline" />
