@@ -7,6 +7,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS } from '../theme/colors';
 import { ApiClient } from '../api/apiClient';
 import { useAjoutPanier } from '../context/CartContext';
+import { useFavoris } from '../context/FavorisContext';
+import VisionneusePhotos from './VisionneusePhotos';
+import BandeauFavoris from './BandeauFavoris';
+import CarteProduit from './accueil/CarteProduit';
 import Avatar from './messagerie/Avatar';
 
 const VERT = '#1E9E4A';
@@ -32,6 +36,10 @@ export default function ProductDetail({ produit, maBoutiqueId, onFermer, onConta
   const [quantite, setQuantite] = useState(1);
   const [ajoute, setAjoute] = useState(false);
   const { demanderAjout, modale: modaleAjout } = useAjoutPanier();
+  const { estFavori, basculer } = useFavoris();
+  const [visionneuse, setVisionneuse] = useState(null); // numéro de la photo ouverte en grand
+  const [similaires, setSimilaires] = useState([]);
+  const [dernierSimilaire, setDernierSimilaire] = useState(null);
 
   useEffect(() => {
     let annule = false;
@@ -41,6 +49,13 @@ export default function ProductDetail({ produit, maBoutiqueId, onFermer, onConta
       .catch(() => {});
     return () => { annule = true; };
   }, [produit.id, produit.shop_id]);
+
+  // Produits de la même catégorie (la section n'apparaît que s'il y en a)
+  useEffect(() => {
+    let annule = false;
+    ApiClient.get(`/products/${produit.id}/similaires`).then((liste) => { if (!annule) setSimilaires(liste); }).catch(() => {});
+    return () => { annule = true; };
+  }, [produit.id]);
 
   // Photos : celles de la fiche complète (dans l'ordre choisi par la boutique), sinon celles de la liste
   const photos = detail && detail.images ? detail.images.map((i) => i.image_url) : (produit.images || []).filter((i) => typeof i === 'string');
@@ -64,13 +79,27 @@ export default function ProductDetail({ produit, maBoutiqueId, onFermer, onConta
     demanderAjout({ ...p, images: photos }, quantiteEffective, () => setAjoute(true));
   }
 
+  // « Acheter » : ajoute le produit puis ouvre le panier (pas de paiement en ligne : on paie à la réception)
+  function acheter() {
+    demanderAjout({ ...p, images: photos }, quantiteEffective, () => onVoirPanier());
+  }
+
   return (
     <Modal visible animationType="slide" onRequestClose={onFermer}>
       <View style={[styles.page, { paddingTop: insets.top }]}>
-        <View style={styles.barre}>
+        <View style={[styles.barre, styles.barreLigne]}>
           <TouchableOpacity onPress={onFermer} style={styles.retour} accessibilityRole="button" accessibilityLabel="Retour aux produits">
             <Ionicons name="chevron-back" size={22} color={COLORS.noir} />
             <Text style={styles.retourTexte}>Retour</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => basculer({ ...p, images: photos })}
+            style={styles.coeur}
+            accessibilityRole="button"
+            accessibilityState={{ selected: estFavori(p.id) }}
+            accessibilityLabel={estFavori(p.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+          >
+            <Ionicons name={estFavori(p.id) ? 'heart' : 'heart-outline'} size={24} color={estFavori(p.id) ? COLORS.rouge : COLORS.noir} />
           </TouchableOpacity>
         </View>
 
@@ -79,7 +108,16 @@ export default function ProductDetail({ produit, maBoutiqueId, onFermer, onConta
             {/* Photos */}
             <View style={[styles.galerie, { height: hauteurPhoto }]}>
               {photos.length > 0 ? (
-                <Image source={{ uri: photos[Math.min(indexPhoto, photos.length - 1)] }} style={styles.photo} resizeMode="contain" />
+                <TouchableOpacity
+                  activeOpacity={0.95}
+                  style={styles.photo}
+                  onPress={() => setVisionneuse(Math.min(indexPhoto, photos.length - 1))}
+                  accessibilityRole="imagebutton"
+                  accessibilityLabel="Agrandir la photo"
+                >
+                  <Image source={{ uri: photos[Math.min(indexPhoto, photos.length - 1)] }} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
+                  <View style={styles.loupe}><Ionicons name="expand-outline" size={16} color={COLORS.blanc} /></View>
+                </TouchableOpacity>
               ) : (
                 <View style={styles.sansPhoto}>
                   <Ionicons name="cube-outline" size={64} color={COLORS.gris} />
@@ -199,6 +237,27 @@ export default function ProductDetail({ produit, maBoutiqueId, onFermer, onConta
               </View>
             ) : null}
 
+            {/* Produits similaires (même catégorie) */}
+            {similaires.length > 0 ? (
+              <View style={styles.bloc}>
+                <Text style={styles.titreBloc}>Produits similaires</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
+                  {similaires.map((s) => (
+                    <CarteProduit
+                      key={s.id}
+                      produit={s}
+                      largeur={150}
+                      ajoute={dernierSimilaire === s.id}
+                      onPress={onOuvrirAutre}
+                      onAjouter={(prod) => demanderAjout(prod, 1, () => { setDernierSimilaire(prod.id); setTimeout(() => setDernierSimilaire(null), 1200); })}
+                      onBoutique={onOuvrirBoutique ? (prod) => onOuvrirBoutique(prod.shop_id, { id: prod.shop_id, nom_boutique: prod.nom_boutique, logo_url: prod.boutique_logo, ville: prod.ville, badge_verifie: prod.badge_verifie }) : null}
+                      peutContacter={false}
+                    />
+                  ))}
+                </ScrollView>
+              </View>
+            ) : null}
+
             {/* Autres produits de la boutique */}
             {autres.length > 0 ? (
               <View style={styles.bloc}>
@@ -259,14 +318,20 @@ export default function ProductDetail({ produit, maBoutiqueId, onFermer, onConta
                     <Ionicons name="add" size={18} color={COLORS.noir} />
                   </TouchableOpacity>
                 </View>
-                <TouchableOpacity style={[styles.boutonPanier, { flex: 1 }]} onPress={ajouter} accessibilityRole="button">
-                  <Text style={styles.boutonPanierTexte}>Ajouter au panier · {prixFormate(Number(p.prix) * quantiteEffective)}</Text>
+                <TouchableOpacity style={[styles.boutonAjouter, { flex: 1 }]} onPress={ajouter} accessibilityRole="button" accessibilityLabel="Ajouter au panier">
+                  <Ionicons name="cart-outline" size={19} color={COLORS.noir} />
+                  <Text style={styles.boutonAjouterTexte} numberOfLines={1}>{width >= 430 ? 'Ajouter au panier' : 'Ajouter'}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={[styles.boutonPanier, { flex: 1.25, marginLeft: 8 }]} onPress={acheter} accessibilityRole="button" accessibilityLabel={`Acheter, ${prixFormate(Number(p.prix) * quantiteEffective)}`}>
+                  <Text style={styles.boutonPanierTexte} numberOfLines={1}>{width >= 430 ? `Acheter · ${prixFormate(Number(p.prix) * quantiteEffective)}` : 'Acheter'}</Text>
                 </TouchableOpacity>
               </>
             )}
           </View>
         </View>
         {modaleAjout}
+        {visionneuse !== null ? <VisionneusePhotos photos={photos} indexInitial={visionneuse} onFermer={() => setVisionneuse(null)} /> : null}
+        <BandeauFavoris />
       </View>
     </Modal>
   );
@@ -310,6 +375,11 @@ const styles = StyleSheet.create({
   boutiqueVille: { fontSize: 12.5, color: COLORS.gris, marginLeft: 3 },
   voirBoutique: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 14, paddingVertical: 10, borderTopWidth: 1, borderTopColor: '#F3F0E9' },
   voirBoutiqueTexte: { fontSize: 13.5, fontWeight: '800', color: COLORS.orFonce },
+  barreLigne: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  coeur: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  loupe: { position: 'absolute', right: 10, bottom: 10, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 14, width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
+  boutonAjouter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 46, borderRadius: 12, borderWidth: 1.5, borderColor: COLORS.noir, paddingHorizontal: 10 },
+  boutonAjouterTexte: { fontWeight: '800', color: COLORS.noir, fontSize: 14 },
   boutonContacter: { flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.or, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 9 },
   boutonContacterTexte: { fontWeight: '800', color: COLORS.noir, marginLeft: 6, fontSize: 13 },
 
