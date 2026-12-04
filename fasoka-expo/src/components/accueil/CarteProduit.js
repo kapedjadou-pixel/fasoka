@@ -5,6 +5,7 @@ import { COLORS } from '../../theme/colors';
 import { fcfa } from '../dashboard/format';
 import { miniature } from '../messagerie/formatage';
 import { SEUIL_POPULAIRE, JOURS_NOUVEAU } from '../../config/accueil';
+import { useFavoris } from '../../context/FavorisContext';
 
 const VERT = '#1E9E4A';
 
@@ -12,6 +13,8 @@ const VERT = '#1E9E4A';
 // boutique (vérifiée ou non) et ville, disponibilité, bouton d'ajout au panier. Les badges viennent des données réelles.
 export default function CarteProduit({ produit, largeur, onPress, onAjouter, onContacter, onBoutique, ajoute, peutContacter = true }) {
   const [survol, setSurvol] = useState(false);
+  const { estFavori, basculer } = useFavoris();
+  const favori = estFavori(produit.id);
   const stock = Number(produit.stock_quantite) || 0;
   const rupture = stock <= 0;
   const faible = !rupture && stock <= 5;
@@ -41,6 +44,17 @@ export default function CarteProduit({ produit, largeur, onPress, onAjouter, onC
           {populaire ? <Text style={[styles.badge, { backgroundColor: COLORS.noir, color: COLORS.or }]}>Populaire</Text> : null}
           {rupture ? <Text style={[styles.badge, { backgroundColor: 'rgba(255,255,255,0.92)', color: COLORS.gris }]}>Rupture</Text> : null}
         </View>
+
+        <TouchableOpacity
+          style={styles.coeur}
+          onPress={() => basculer(produit)}
+          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          accessibilityRole="button"
+          accessibilityState={{ selected: favori }}
+          accessibilityLabel={favori ? `Retirer ${produit.nom} des favoris` : `Ajouter ${produit.nom} aux favoris`}
+        >
+          <Ionicons name={favori ? 'heart' : 'heart-outline'} size={19} color={favori ? COLORS.rouge : COLORS.noir} />
+        </TouchableOpacity>
 
         {photos.length > 1 ? (
           <View style={styles.nombrePhotos}>
@@ -103,6 +117,7 @@ const styles = StyleSheet.create({
   sansPhoto: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   badges: { position: 'absolute', left: 8, top: 8, gap: 4, alignItems: 'flex-start' },
   badge: { fontSize: 10.5, fontWeight: '800', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2, overflow: 'hidden' },
+  coeur: { position: 'absolute', right: 8, top: 8, width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.94)', alignItems: 'center', justifyContent: 'center', elevation: 2 },
   nombrePhotos: { position: 'absolute', left: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 9, paddingHorizontal: 7, paddingVertical: 3 },
   nombrePhotosTexte: { color: COLORS.blanc, fontSize: 10.5, fontWeight: '700', marginLeft: 3 },
   ajout: { position: 'absolute', right: 8, bottom: 8, width: 38, height: 38, borderRadius: 19, backgroundColor: COLORS.or, alignItems: 'center', justifyContent: 'center', elevation: 3 },
