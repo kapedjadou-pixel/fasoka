@@ -15,6 +15,9 @@ import { FILTRES_VIDES, TAILLE_PAGE, TRIS, nombreFiltresActifs, parametresFiltre
 import { fcfa } from '../../components/dashboard/format';
 import ProductDetail from '../../components/ProductDetail';
 import BoutiquePage from '../../components/BoutiquePage';
+import FavorisPage from '../../components/FavorisPage';
+import BandeauFavoris from '../../components/BandeauFavoris';
+import { useFavoris } from '../../context/FavorisContext';
 import BarreRecherche from '../../components/accueil/BarreRecherche';
 import PanneauFiltres from '../../components/accueil/PanneauFiltres';
 import PanneauCategories from '../../components/accueil/PanneauCategories';
@@ -34,11 +37,12 @@ function nouvelleGraine() {
 // Accueil client : salutation, recherche avec suggestions, filtres, catégories, sections (Nouveautés, Tendances, Boutiques),
 // puis les produits (mélangés entre boutiques par défaut) par pages de 24. La fiche produit et la page boutique s'ouvrent
 // par-dessus l'accueil (une seule à la fois) ; le bouton Retour les referme.
-export default function ClientHomeScreen({ navigation }) {
+export default function ClientHomeScreen({ navigation, route }) {
   const { user } = useAuth();
   const { maBoutique } = useSpace();
   const { width } = useWindowDimensions();
   const { demanderAjout, modale: modaleAjout } = useAjoutPanier();
+  const { nombre: nombreFavoris } = useFavoris();
   const grille = mesureGrille(width);
 
   const [produits, setProduits] = useState([]);
@@ -70,6 +74,12 @@ export default function ClientHomeScreen({ navigation }) {
 
   // Le bouton Retour (navigateur ou téléphone) ferme d'abord la fiche produit / la page boutique
   useRetourEnArriere(vue !== null, () => setVue(null));
+
+  // « Mes favoris » demandé depuis le profil (navigate('Accueil', { favoris: <date> }))
+  const cleFavoris = route && route.params && route.params.favoris;
+  useEffect(() => {
+    if (cleFavoris) setVue({ type: 'favoris' });
+  }, [cleFavoris]);
 
   // ----- Chargement -----
   const charger = useCallback(async (options = {}) => {
@@ -300,9 +310,20 @@ export default function ClientHomeScreen({ navigation }) {
       >
         <View style={[styles.contenu, { paddingHorizontal: grille.marge }]}>
           {/* Salutation et recherche */}
-          <View style={styles.salutation}>
-            <Text style={styles.salut}>{salut}{user && user.prenom ? `, ${user.prenom}` : ''}</Text>
-            <Text style={styles.salutSous}>Que cherchez-vous aujourd’hui ?</Text>
+          <View style={styles.salutationLigne}>
+            <View style={styles.salutation}>
+              <Text style={styles.salut}>{salut}{user && user.prenom ? `, ${user.prenom}` : ''}</Text>
+              <Text style={styles.salutSous}>Que cherchez-vous aujourd’hui ?</Text>
+            </View>
+            <TouchableOpacity
+              style={styles.boutonFavoris}
+              onPress={() => setVue({ type: 'favoris' })}
+              accessibilityRole="button"
+              accessibilityLabel={`Mes favoris${nombreFavoris > 0 ? `, ${nombreFavoris}` : ''}`}
+            >
+              <Ionicons name={nombreFavoris > 0 ? 'heart' : 'heart-outline'} size={22} color={nombreFavoris > 0 ? COLORS.rouge : COLORS.noir} />
+              {nombreFavoris > 0 ? <View style={styles.pastilleFavoris}><Text style={styles.pastilleFavorisTexte}>{nombreFavoris > 99 ? '99+' : nombreFavoris}</Text></View> : null}
+            </TouchableOpacity>
           </View>
 
           <BarreRecherche
@@ -454,6 +475,16 @@ export default function ClientHomeScreen({ navigation }) {
           }}
         />
       ) : null}
+
+      {vue && vue.type === 'favoris' ? (
+        <FavorisPage
+          onFermer={() => setVue(null)}
+          onOuvrirProduit={ouvrirProduit}
+          onOuvrirBoutique={ouvrirBoutique}
+        />
+      ) : null}
+
+      <BandeauFavoris />
     </View>
   );
 }
@@ -461,7 +492,11 @@ export default function ClientHomeScreen({ navigation }) {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: COLORS.creme },
   contenu: { width: '100%', maxWidth: 1400, alignSelf: 'center', paddingTop: 16 },
-  salutation: { marginBottom: 12 },
+  salutationLigne: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+  boutonFavoris: { width: 46, height: 46, borderRadius: 23, backgroundColor: COLORS.blanc, borderWidth: 1, borderColor: '#E6E2D8', alignItems: 'center', justifyContent: 'center' },
+  pastilleFavoris: { position: 'absolute', top: -4, right: -4, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: COLORS.noir, alignItems: 'center', justifyContent: 'center' },
+  pastilleFavorisTexte: { color: COLORS.or, fontSize: 11, fontWeight: '800' },
+  salutation: { flex: 1 },
   salut: { fontSize: 24, fontWeight: '900', color: COLORS.noir },
   salutSous: { fontSize: 14, color: COLORS.gris, marginTop: 2 },
 
