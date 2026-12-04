@@ -3,8 +3,9 @@ const router = express.Router();
 const { requireAuth, requireShopAccess, requireProductShopAccess } = require('../middleware/auth');
 const upload = require('../middleware/upload');
 const {
-  createProduct, listShopProducts, getProduct, categories, feed, accueil, suggestions, villes, updateProduct, stockAlerts, deleteProduct,
+  createProduct, listShopProducts, getProduct, categories, feed, accueil, suggestions, villes, similaires, updateProduct, stockAlerts, deleteProduct,
 } = require('../controllers/productController');
+const { ajouterFavori, retirerFavori } = require('../controllers/favorisController');
 const {
   uploadProductImage, replaceProductImage, deleteProductImage, reorderProductImages,
 } = require('../controllers/imageController');
@@ -14,6 +15,10 @@ router.get('/categories', categories);
 router.get('/accueil', accueil);
 router.get('/suggestions', suggestions);
 router.get('/villes', villes);
+// Produits de la même catégorie, et favoris (connexion obligatoire pour les favoris)
+router.get('/:productId/similaires', similaires);
+router.post('/:productId/favori', requireAuth, ajouterFavori);
+router.delete('/:productId/favori', requireAuth, retirerFavori);
 router.get('/shop/:shopId', listShopProducts);
 router.post('/shop/:shopId', requireAuth, requireShopAccess, createProduct);
 router.get('/shop/:shopId/alertes-stock', requireAuth, requireShopAccess, stockAlerts);
