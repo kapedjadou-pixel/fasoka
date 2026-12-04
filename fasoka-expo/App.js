@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { SpaceProvider, useSpace } from './src/context/SpaceContext';
 import { CartProvider } from './src/context/CartContext';
+import { FavorisProvider } from './src/context/FavorisContext';
 import { ApiClient } from './src/api/apiClient';
 
 import LoginScreen from './src/screens/auth/LoginScreen';
@@ -87,6 +88,7 @@ export default function App() {
       <AuthProvider>
         <SpaceProvider>
           <CartProvider>
+            <FavorisProvider>
             <MessagerieProvider>
               <CommandesProvider>
               <NavigationContainer>
@@ -96,6 +98,7 @@ export default function App() {
               </NavigationContainer>
               </CommandesProvider>
             </MessagerieProvider>
+            </FavorisProvider>
           </CartProvider>
         </SpaceProvider>
       </AuthProvider>
