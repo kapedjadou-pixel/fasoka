@@ -3,6 +3,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 require('dotenv').config();
+const db = require('./config/database');
 
 const { verifierConfigurationJwt } = require('./utils/jwt');
 // Échec immédiat si JWT_SECRET est absent ou faible
@@ -95,20 +96,36 @@ app.use((req, res) => {
 app.use(errorHandler);
 
 const PORT = process.env.PORT || 4000;
-app.listen(PORT, () => {
-  console.log(`🚀 Fasoka backend démarré sur le port ${PORT}`);
-  // Crée/met à jour les tables annexes (codes de confirmation) si nécessaire
-  initialiserTables().catch((err) =>
-    console.error('Initialisation des tables impossible :', err.message)
-  );
-  // Tables de la messagerie (conversations et messages)
-  initialiserMessagerie().catch((err) =>
-    console.error('Initialisation de la messagerie impossible :', err.message)
-  );
-  // Table de l'historique des statuts de commande
-  initialiserCommandes().catch((err) =>
-    console.error("Initialisation de l'historique des commandes impossible :", err.message)
-  );
-});
+
+async function demarrerServeur() {
+  try {
+    console.log('Connexion à PostgreSQL...');
+
+    await db.query('SELECT NOW()');
+
+    console.log('PostgreSQL connecté.');
+
+    console.log('Initialisation des tables utilisateurs...');
+    await initialiserTables();
+
+    console.log('Initialisation de la messagerie...');
+    await initialiserMessagerie();
+
+    console.log('Initialisation des commandes...');
+    await initialiserCommandes();
+
+    console.log('Toutes les tables sont prêtes.');
+
+    app.listen(PORT, '0.0.0.0', () => {
+      console.log(`Fasoka backend démarré sur le port ${PORT}`);
+    });
+
+  } catch (err) {
+    console.error('Erreur au démarrage de Fasoka :', err);
+    process.exit(1);
+  }
+}
+
+demarrerServeur();
 
 module.exports = app;
