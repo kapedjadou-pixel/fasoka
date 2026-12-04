@@ -6,7 +6,7 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- ---------- UTILISATEURS ----------
 -- Un compte unique peut avoir un espace client (toujours) et un espace boutique (optionnel)
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     nom VARCHAR(100) NOT NULL,
     prenom VARCHAR(100) NOT NULL,
@@ -19,6 +19,7 @@ CREATE TABLE users (
     code_tentatives INTEGER DEFAULT 0,
     code_envoye_le TIMESTAMP,
     compte_verifie BOOLEAN DEFAULT FALSE,
+    conditions_acceptees_le TIMESTAMP,
     photo_profil_url TEXT,
     created_at TIMESTAMP DEFAULT NOW(),
     updated_at TIMESTAMP DEFAULT NOW(),
@@ -26,7 +27,7 @@ CREATE TABLE users (
 );
 
 -- ---------- BOUTIQUES ----------
-CREATE TABLE shops (
+CREATE TABLE IF NOT EXISTS shops (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     owner_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     nom_boutique VARCHAR(150) NOT NULL,
@@ -47,7 +48,7 @@ CREATE TABLE shops (
 );
 
 -- Membres d'équipe pouvant accéder à l'espace boutique (accès employé)
-CREATE TABLE shop_team_members (
+CREATE TABLE IF NOT EXISTS shop_team_members (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     shop_id UUID NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -57,7 +58,7 @@ CREATE TABLE shop_team_members (
 );
 
 -- Abonnements des clients aux boutiques ("follow shop")
-CREATE TABLE shop_followers (
+CREATE TABLE IF NOT EXISTS shop_followers (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     shop_id UUID NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -66,7 +67,7 @@ CREATE TABLE shop_followers (
 );
 
 -- ---------- PRODUITS ----------
-CREATE TABLE products (
+CREATE TABLE IF NOT EXISTS products (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     shop_id UUID NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
     nom VARCHAR(200) NOT NULL,
@@ -83,14 +84,14 @@ CREATE TABLE products (
     updated_at TIMESTAMP DEFAULT NOW()
 );
 
-CREATE TABLE product_images (
+CREATE TABLE IF NOT EXISTS product_images (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     product_id UUID NOT NULL REFERENCES products(id) ON DELETE CASCADE,
     image_url TEXT NOT NULL,
     ordre INTEGER DEFAULT 0
 );
 
-CREATE TABLE product_variants (
+CREATE TABLE IF NOT EXISTS product_variants (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     product_id UUID NOT NULL REFERENCES products(id) ON DELETE CASCADE,
     nom_variante VARCHAR(100) NOT NULL, -- ex: "Taille M", "Couleur rouge"
@@ -99,7 +100,7 @@ CREATE TABLE product_variants (
 );
 
 -- ---------- COMMANDES ----------
-CREATE TABLE orders (
+CREATE TABLE IF NOT EXISTS orders (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     client_id UUID NOT NULL REFERENCES users(id),
     shop_id UUID NOT NULL REFERENCES shops(id),
@@ -113,7 +114,7 @@ CREATE TABLE orders (
     updated_at TIMESTAMP DEFAULT NOW()
 );
 
-CREATE TABLE order_items (
+CREATE TABLE IF NOT EXISTS order_items (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     order_id UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
     product_id UUID NOT NULL REFERENCES products(id),
@@ -123,7 +124,7 @@ CREATE TABLE order_items (
 );
 
 -- ---------- TRANSACTIONS / PAIEMENTS ----------
-CREATE TABLE transactions (
+CREATE TABLE IF NOT EXISTS transactions (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     order_id UUID REFERENCES orders(id),
     shop_id UUID NOT NULL REFERENCES shops(id),
@@ -135,7 +136,7 @@ CREATE TABLE transactions (
 );
 
 -- ---------- AVIS ----------
-CREATE TABLE reviews (
+CREATE TABLE IF NOT EXISTS reviews (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     shop_id UUID NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
     client_id UUID NOT NULL REFERENCES users(id),
@@ -146,7 +147,7 @@ CREATE TABLE reviews (
 );
 
 -- ---------- FAVORIS ----------
-CREATE TABLE favorites (
+CREATE TABLE IF NOT EXISTS favorites (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     product_id UUID NOT NULL REFERENCES products(id) ON DELETE CASCADE,
@@ -155,8 +156,8 @@ CREATE TABLE favorites (
 );
 
 -- ---------- Index utiles pour la performance ----------
-CREATE INDEX idx_products_shop ON products(shop_id);
-CREATE INDEX idx_orders_client ON orders(client_id);
-CREATE INDEX idx_orders_shop ON orders(shop_id);
-CREATE INDEX idx_transactions_shop ON transactions(shop_id);
-CREATE INDEX idx_shop_followers_user ON shop_followers(user_id);
+CREATE INDEX IF NOT EXISTS idx_products_shop ON products(shop_id);
+CREATE INDEX IF NOT EXISTS idx_orders_client ON orders(client_id);
+CREATE INDEX IF NOT EXISTS idx_orders_shop ON orders(shop_id);
+CREATE INDEX IF NOT EXISTS idx_transactions_shop ON transactions(shop_id);
+CREATE INDEX IF NOT EXISTS idx_shop_followers_user ON shop_followers(user_id);
