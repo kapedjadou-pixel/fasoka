@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, Image, ActivityIndicator, Platform, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
+import { OMBRE } from '../../theme/ombre';
 import { ApiClient } from '../../api/apiClient';
 import Avatar from '../messagerie/Avatar';
 import { fcfa } from '../dashboard/format';
@@ -56,12 +57,11 @@ export default function BarreRecherche({
   return (
     <View style={styles.conteneur}>
       <View style={styles.barre}>
-        <Ionicons name="search" size={20} color={COLORS.gris} />
         <TextInput
           style={styles.champ}
           value={valeur}
           onChangeText={onChangeText}
-          placeholder="Rechercher un produit, une boutique…"
+          placeholder="Rechercher un produit…"
           placeholderTextColor={COLORS.gris}
           returnKeyType="search"
           autoCorrect={false}
@@ -76,7 +76,6 @@ export default function BarreRecherche({
           </TouchableOpacity>
         ) : null}
         <TouchableOpacity style={styles.boutonFiltres} onPress={onOuvrirFiltres} accessibilityRole="button" accessibilityLabel={`Filtres${nombreFiltres > 0 ? `, ${nombreFiltres} actif${nombreFiltres > 1 ? 's' : ''}` : ''}`}>
-          <Ionicons name="options-outline" size={18} color={COLORS.noir} />
           <Text style={styles.filtresTexte}>Filtres</Text>
           {nombreFiltres > 0 ? <View style={styles.pastille}><Text style={styles.pastilleTexte}>{nombreFiltres}</Text></View> : null}
         </TouchableOpacity>
@@ -148,11 +147,11 @@ export default function BarreRecherche({
 }
 
 const styles = StyleSheet.create({
-  conteneur: { backgroundColor: COLORS.blanc, borderRadius: 16, borderWidth: 1.5, borderColor: '#E6E2D8', overflow: 'hidden' },
-  barre: { flexDirection: 'row', alignItems: 'center', paddingLeft: 14, paddingRight: 8, minHeight: 52, gap: 10 },
+  conteneur: { ...OMBRE, backgroundColor: COLORS.blanc, borderRadius: 28, overflow: 'hidden' },
+  barre: { flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 7, minHeight: 54, gap: 10 },
   champ: { flex: 1, fontSize: 15, color: COLORS.noir, paddingVertical: 12, ...(Platform.OS === 'web' ? { outlineStyle: 'none' } : {}) },
-  boutonFiltres: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: COLORS.or, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9 },
-  filtresTexte: { fontSize: 13.5, fontWeight: '800', color: COLORS.noir },
+  boutonFiltres: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: COLORS.jaune, borderRadius: 20, paddingHorizontal: 24, paddingVertical: 10 },
+  filtresTexte: { fontSize: 13.5, fontWeight: '800', color: COLORS.marine },
   pastille: { minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, backgroundColor: COLORS.noir, alignItems: 'center', justifyContent: 'center' },
   pastilleTexte: { color: COLORS.or, fontSize: 11, fontWeight: '800' },
   panneau: { borderTopWidth: 1, borderTopColor: '#F0EDE6', paddingVertical: 6 },

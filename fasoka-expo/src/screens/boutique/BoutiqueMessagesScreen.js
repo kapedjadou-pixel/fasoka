@@ -6,10 +6,12 @@ import { useSpace } from '../../context/SpaceContext';
 import useRetourEnArriere from '../../hooks/useRetourEnArriere';
 import ListeConversations from '../../components/messagerie/ListeConversations';
 import ChatConversation from '../../components/messagerie/ChatConversation';
+import { useEspaceBarre } from '../../theme/barre';
 
 // Onglet « Messages » de l'espace boutique : discussions avec les clients.
 // Toute l'équipe de la boutique voit les mêmes discussions et peut répondre.
 export default function BoutiqueMessagesScreen() {
+  const espaceBarre = useEspaceBarre();
   const { maBoutique } = useSpace();
   const estAffiche = useIsFocused();
   const [ouverte, setOuverte] = useState(null); // { id, titre, avatar }
@@ -18,13 +20,15 @@ export default function BoutiqueMessagesScreen() {
 
   if (ouverte) {
     return (
-      <ChatConversation
-        key={ouverte.id}
-        conversation={ouverte}
-        cote="boutique"
-        onRetour={() => setOuverte(null)}
-        actif={estAffiche}
-      />
+      <View style={{ flex: 1, backgroundColor: COLORS.blanc, paddingBottom: espaceBarre }}>
+        <ChatConversation
+          key={ouverte.id}
+          conversation={ouverte}
+          cote="boutique"
+          onRetour={() => setOuverte(null)}
+          actif={estAffiche}
+        />
+      </View>
     );
   }
 

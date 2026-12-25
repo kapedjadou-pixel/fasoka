@@ -6,11 +6,13 @@ import { ApiClient, ApiException } from '../../api/apiClient';
 import useRetourEnArriere from '../../hooks/useRetourEnArriere';
 import ListeConversations from '../../components/messagerie/ListeConversations';
 import ChatConversation from '../../components/messagerie/ChatConversation';
+import { useEspaceBarre } from '../../theme/barre';
 
 // Onglet « Messages » du client : liste de ses discussions avec les boutiques, et la discussion ouverte.
 // Depuis l'accueil, la petite bulle d'un produit ouvre directement une discussion avec sa boutique :
 //   navigation.navigate('Messages', { ouvrir: { shop_id, produit_nom, cle } })
 export default function MessagesScreen({ navigation, route }) {
+  const espaceBarre = useEspaceBarre();
   const estAffiche = useIsFocused();
   const [ouverte, setOuverte] = useState(null); // { conversation: { id, titre, avatar }, brouillon }
   const [ouvertureEnCours, setOuvertureEnCours] = useState(false);
@@ -44,14 +46,16 @@ export default function MessagesScreen({ navigation, route }) {
 
   if (ouverte) {
     return (
-      <ChatConversation
-        key={ouverte.conversation.id}
-        conversation={ouverte.conversation}
-        cote="client"
-        brouillon={ouverte.brouillon}
-        onRetour={() => setOuverte(null)}
-        actif={estAffiche}
-      />
+      <View style={{ flex: 1, backgroundColor: COLORS.blanc, paddingBottom: espaceBarre }}>
+        <ChatConversation
+          key={ouverte.conversation.id}
+          conversation={ouverte.conversation}
+          cote="client"
+          brouillon={ouverte.brouillon}
+          onRetour={() => setOuverte(null)}
+          actif={estAffiche}
+        />
+      </View>
     );
   }
 

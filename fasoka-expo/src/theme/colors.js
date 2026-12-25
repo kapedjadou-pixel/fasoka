@@ -7,4 +7,9 @@ export const COLORS = {
   creme: '#F5F3EE',
   gris: '#8A8A8A',
   blanc: '#FFFFFF',
+  // Maquette de l'espace client
+  marine: '#0E2A6E',
+  jaune: '#FFB800',
+  orange: '#F97316',
+  fond: '#F5F1E9',
 };

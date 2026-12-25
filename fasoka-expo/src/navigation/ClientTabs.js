@@ -4,9 +4,13 @@ import { StatusBar } from 'expo-status-bar';
 import { CommonActions } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { COLORS } from '../theme/colors';
+import { OMBRE } from '../theme/ombre';
 import { useCart } from '../context/CartContext';
 import { useCommandes } from '../context/CommandesContext';
 import { useMessagerie } from '../context/MessagerieContext';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { POLICE_FORTE } from '../theme/polices';
+import { useFavoris } from '../context/FavorisContext';
 import SpaceSwitcher from '../components/SpaceSwitcher';
 import { IconePastille, IconeProfil } from '../components/IconesOnglets';
 import ClientHomeScreen from '../screens/client/ClientHomeScreen';
@@ -18,12 +22,12 @@ import ProfileScreen from '../screens/client/ProfileScreen';
 const Tab = createBottomTabNavigator();
 
 // Couleur de fond de la barre supérieure
-const COULEUR_BARRE = COLORS.blanc;
+const COULEUR_BARRE = COLORS.fond;
 
 // Noms de base des icônes Ionicons (l'onglet Profil affiche la photo du client, voir IconesOnglets.js)
-const ICONES = { Accueil: 'storefront', Messages: 'chatbubbles', Panier: 'cart', Historique: 'receipt' };
+const ICONES = { 'Tableau de bord': 'stats-chart', Catalogue: 'pricetags', Commandes: 'bag-check', Accueil: 'home', Messages: 'chatbubble-ellipses', Historique: 'receipt' };
 
-const COULEUR_LIBELLE_REPOS = '#6B6B6B'; // gris foncé : lisible sur fond blanc
+const IMAGE_BASCULER = require('../../assets/basculer.png'); // étoile « Basculez »
 
 // ---------- Logo FASOKA ----------
 // Le projet ne contient pas encore de fichier logo dans un dossier assets : le logo officiel
@@ -92,8 +96,8 @@ function LogoFasoka({ hauteur = 30, couleurFond = COLORS.noir }) {
 function TitreMarque() {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center' }} accessibilityRole="header" accessibilityLabel="FASOKA">
-      <LogoFasoka hauteur={28} couleurFond={COULEUR_BARRE} />
-      <Text numberOfLines={1} style={{ color: COLORS.noir, fontSize: 19, fontWeight: '900', letterSpacing: 2, marginLeft: 10 }}>
+      <LogoFasoka hauteur={34} couleurFond={COULEUR_BARRE} />
+      <Text numberOfLines={1} style={{ color: COLORS.marine, fontSize: 24, fontFamily: POLICE_FORTE, marginLeft: 8 }}>
         FASOKA
       </Text>
     </View>
@@ -104,18 +108,10 @@ function TitreMarque() {
 // Barre personnalisée branchée sur le navigateur existant (même routes, même écrans) : elle reçoit l'état réel
 // de la navigation (`state.index`) et reproduit le comportement standard des onglets :
 // événement « tabPress » (utilisé par l'écran d'accueil), navigation vers l'écran, appui long.
-export function BarreOnglets({ state, descriptors, navigation, insets }) {
-  return (
-    <View
-      style={[
-        styles.barre,
-        {
-          paddingBottom: Math.max(insets.bottom, 6), // zone de sécurité du téléphone
-          paddingHorizontal: Math.max(insets.left, insets.right),
-        },
-      ]}
-    >
-      {state.routes.map((route, index) => {
+export function BarreOnglets({ state, descriptors, navigation, insets, onSelectClient, onSelectBoutique }) {
+  // Le panier s'ouvre depuis l'en-tête : il n'apparaît pas dans la barre
+  const elements = state.routes.map((route, index) => {
+        if (route.name === 'Panier') return null;
         const { options } = descriptors[route.key];
         const focused = state.index === index; // l'onglet actif est celui réellement affiché
         const libelle =
@@ -166,29 +162,63 @@ export function BarreOnglets({ state, descriptors, navigation, insets }) {
             </View>
             <Text
               numberOfLines={1}
-              style={[styles.libelle, { color: focused ? COLORS.noir : COULEUR_LIBELLE_REPOS }]}
+              style={[styles.libelle, { opacity: focused ? 1 : 0.8 }]}
             >
               {libelle}
             </Text>
           </Pressable>
         );
-      })}
+  });
+
+  // « Basculez » (espace client / boutique), placé au centre : après Accueil et Messages
+  elements.splice(
+    2,
+    0,
+    <SpaceSwitcher
+      key="basculer"
+      onSelectClient={onSelectClient || (() => {})}
+      onSelectBoutique={onSelectBoutique}
+      declencheur={(ouvrir) => (
+        <Pressable
+          onPress={ouvrir}
+          accessibilityRole="button"
+          accessibilityLabel="Basculer entre espace client et boutique"
+          style={({ pressed }) => [styles.item, pressed && { opacity: 0.7 }]}
+        >
+          <View style={styles.zoneIcone}>
+            <Image source={IMAGE_BASCULER} style={styles.etoile} />
+          </View>
+          <Text numberOfLines={1} style={styles.libelle}>Basculez</Text>
+        </Pressable>
+      )}
+    />
+  );
+
+  return (
+    <View
+      pointerEvents="box-none"
+      style={[
+        styles.barre,
+        {
+          paddingBottom: Math.max(insets.bottom, 8), // zone de sécurité du téléphone
+          paddingLeft: Math.max(insets.left, 22),
+          paddingRight: Math.max(insets.right, 22),
+        },
+      ]}
+    >
+      <View style={styles.capsule} />
+      {elements}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  barre: {
-    flexDirection: 'row',
-    backgroundColor: COLORS.blanc,
-    borderTopWidth: 1,
-    borderTopColor: '#ECE9E2',
-    paddingTop: 6,
-  },
-  item: { flex: 1, alignItems: 'center', justifyContent: 'flex-start', minHeight: 56 },
-  // Zone réservée à l'icône : elle laisse la place à l'agrandissement du cercle sans toucher le libellé
-  zoneIcone: { width: 44, height: 40, alignItems: 'center', justifyContent: 'center' },
-  libelle: { fontSize: 11, fontWeight: '600', marginTop: 1 },
+  barre: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', paddingTop: 4 },
+  capsule: { ...OMBRE, position: 'absolute', left: 16, right: 16, top: 16, height: 56, borderRadius: 28, backgroundColor: COLORS.jaune },
+  item: { flex: 1, alignItems: 'center', minHeight: 68, zIndex: 1, elevation: 11 },
+  zoneIcone: { width: 48, height: 44, alignItems: 'center', justifyContent: 'center' },
+  etoile: { width: 58, height: 58 },
+  libelle: { fontSize: 10, fontWeight: '800', color: COLORS.marine, marginTop: 2 },
   badge: {
     position: 'absolute',
     top: 0,
@@ -206,6 +236,37 @@ const styles = StyleSheet.create({
   badgeTexte: { color: 'white', fontSize: 10, fontWeight: '800', lineHeight: 12 },
 });
 
+// Icônes de l'en-tête : favoris, panier, notifications
+function ActionsEntete({ navigation }) {
+  const { nombre } = useFavoris();
+  const { nombreArticles } = useCart();
+  const { misesAJour } = useCommandes();
+
+  const bouton = (libelle, icone, couleur, compte, action) => (
+    <Pressable onPress={action} hitSlop={6} accessibilityRole="button" accessibilityLabel={compte > 0 ? `${libelle}, ${compte}` : libelle} style={entete.bouton}>
+      {icone === 'heart-plus-outline' ? <MaterialCommunityIcons name={icone} size={27} color={couleur} /> : <Ionicons name={icone} size={26} color={couleur} />}
+      {compte > 0 ? (
+        <View style={styles.badge}><Text style={styles.badgeTexte}>{compte > 99 ? '99+' : compte}</Text></View>
+      ) : null}
+    </Pressable>
+  );
+
+  return (
+    <View style={entete.rangee}>
+      {bouton('Mes favoris', nombre > 0 ? 'heart' : 'heart-plus-outline', nombre > 0 ? COLORS.rouge : COLORS.noirClair, nombre,
+        () => navigation.navigate('Accueil', { favoris: Date.now() }))}
+      {bouton('Panier', 'cart', '#4F5BD5', nombreArticles, () => navigation.navigate('Panier'))}
+      {/* Notifications : ouvre l'historique, où arrivent les mises à jour de commandes */}
+      {bouton('Notifications', 'notifications', '#9A9A9A', misesAJour, () => navigation.navigate('Historique'))}
+    </View>
+  );
+}
+
+const entete = StyleSheet.create({
+  rangee: { flexDirection: 'row', alignItems: 'center', marginRight: 8 },
+  bouton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+});
+
 export default function ClientTabs({ onSelectBoutique }) {
   const { nombreArticles } = useCart();
   const { nonLusClient } = useMessagerie();
@@ -216,15 +277,14 @@ export default function ClientTabs({ onSelectBoutique }) {
     {/* Barre blanche : icônes de la barre d'état en sombre (retour automatique au style global en quittant l'espace client) */}
     <StatusBar style="dark" />
     <Tab.Navigator
-      tabBar={(props) => <BarreOnglets {...props} />}
-      screenOptions={({ route }) => ({
+      tabBar={(props) => <BarreOnglets {...props} onSelectBoutique={onSelectBoutique} />}
+      screenOptions={({ route, navigation }) => ({
         headerStyle: { backgroundColor: COULEUR_BARRE },
+        headerShadowVisible: false,
         headerTintColor: COLORS.noir,
         headerTitle: () => <TitreMarque />,
         headerTitleAlign: 'left',
-        headerRight: () => (
-          <SpaceSwitcher couleur={COLORS.noir} onSelectClient={() => {}} onSelectBoutique={onSelectBoutique} />
-        ),
+        headerRight: () => <ActionsEntete navigation={navigation} />,
         // Compteurs : nombre d'articles du panier, messages non lus (valeurs réelles, affichées par la barre personnalisée)
         tabBarBadge:
           route.name === 'Panier' && nombreArticles > 0

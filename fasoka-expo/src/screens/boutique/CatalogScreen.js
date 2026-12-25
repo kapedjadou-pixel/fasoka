@@ -2,12 +2,15 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, TextInput, FlatList, TouchableOpacity, Image, ActivityIndicator, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
+import { OMBRE } from '../../theme/ombre';
 import { ApiClient, ApiException } from '../../api/apiClient';
 import { useSpace } from '../../context/SpaceContext';
 import ModaleConfirmation from '../../components/ModaleConfirmation';
+import { useEspaceBarre } from '../../theme/barre';
 
 // Catalogue de la boutique : liste des produits, avec modifier / supprimer, et « + » pour en ajouter un.
 export default function CatalogScreen({ navigation }) {
+  const espaceBarre = useEspaceBarre();
   const { maBoutique } = useSpace();
   const [produits, setProduits] = useState([]);
   const [chargement, setChargement] = useState(true);
@@ -127,7 +130,7 @@ export default function CatalogScreen({ navigation }) {
         <FlatList
           data={visibles}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={{ padding: 12, paddingBottom: 90, width: '100%', maxWidth: 720, alignSelf: 'center' }}
+          contentContainerStyle={{ padding: 12, paddingBottom: espaceBarre + 70, width: '100%', maxWidth: 720, alignSelf: 'center' }}
           ListHeaderComponent={
             <View>
               {produits.length > 5 ? (
@@ -150,7 +153,7 @@ export default function CatalogScreen({ navigation }) {
         />
       )}
 
-      <TouchableOpacity style={styles.fab} onPress={() => navigation.navigate('ProductEdit')} accessibilityRole="button" accessibilityLabel="Ajouter un produit">
+      <TouchableOpacity style={[styles.fab, { bottom: espaceBarre }]} onPress={() => navigation.navigate('ProductEdit')} accessibilityRole="button" accessibilityLabel="Ajouter un produit">
         <Ionicons name="add" size={28} color={COLORS.noir} />
       </TouchableOpacity>
 
@@ -179,7 +182,7 @@ const styles = StyleSheet.create({
   rechercheLigne: { flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.blanc, borderRadius: 10, paddingHorizontal: 12, marginBottom: 8 },
   rechercheInput: { flex: 1, paddingVertical: 10, marginLeft: 8, fontSize: 14, color: COLORS.noir },
   compte: { fontSize: 12, color: COLORS.gris, marginBottom: 10 },
-  ligne: { backgroundColor: COLORS.blanc, borderRadius: 12, padding: 10, marginBottom: 10, flexDirection: 'row', alignItems: 'center' },
+  ligne: { ...OMBRE, backgroundColor: COLORS.blanc, borderRadius: 12, padding: 10, marginBottom: 10, flexDirection: 'row', alignItems: 'center' },
   miniature: { width: 64, height: 64, borderRadius: 10, backgroundColor: COLORS.creme, alignItems: 'center', justifyContent: 'center', marginRight: 12, overflow: 'hidden' },
   nom: { fontWeight: '700', fontSize: 14, color: COLORS.noir },
   prix: { fontSize: 13.5, fontWeight: '800', color: COLORS.rouge, marginTop: 2 },

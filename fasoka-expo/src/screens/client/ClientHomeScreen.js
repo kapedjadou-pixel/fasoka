@@ -17,7 +17,7 @@ import ProductDetail from '../../components/ProductDetail';
 import BoutiquePage from '../../components/BoutiquePage';
 import FavorisPage from '../../components/FavorisPage';
 import BandeauFavoris from '../../components/BandeauFavoris';
-import { useFavoris } from '../../context/FavorisContext';
+import { POLICE, POLICE_FORTE } from '../../theme/polices';
 import BarreRecherche from '../../components/accueil/BarreRecherche';
 import PanneauFiltres from '../../components/accueil/PanneauFiltres';
 import PanneauCategories from '../../components/accueil/PanneauCategories';
@@ -25,6 +25,7 @@ import CarteProduit from '../../components/accueil/CarteProduit';
 import CarteBoutique from '../../components/accueil/CarteBoutique';
 import RangeeHorizontale from '../../components/accueil/RangeeHorizontale';
 import SqueletteCartes from '../../components/accueil/SqueletteCartes';
+import { useEspaceBarre } from '../../theme/barre';
 
 const CLE_RECENTES = 'fasoka_recherches_recentes';
 const MAX_RECENTES = 5;
@@ -38,11 +39,11 @@ function nouvelleGraine() {
 // puis les produits (mélangés entre boutiques par défaut) par pages de 24. La fiche produit et la page boutique s'ouvrent
 // par-dessus l'accueil (une seule à la fois) ; le bouton Retour les referme.
 export default function ClientHomeScreen({ navigation, route }) {
+  const espaceBarre = useEspaceBarre();
   const { user } = useAuth();
   const { maBoutique } = useSpace();
   const { width } = useWindowDimensions();
   const { demanderAjout, modale: modaleAjout } = useAjoutPanier();
-  const { nombre: nombreFavoris } = useFavoris();
   const grille = mesureGrille(width);
 
   const [produits, setProduits] = useState([]);
@@ -304,26 +305,15 @@ export default function ClientHomeScreen({ navigation, route }) {
     <View style={styles.page}>
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentContainerStyle={{ paddingBottom: espaceBarre }}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={actualisation} onRefresh={rafraichir} tintColor={COLORS.or} />}
       >
         <View style={[styles.contenu, { paddingHorizontal: grille.marge }]}>
           {/* Salutation et recherche */}
-          <View style={styles.salutationLigne}>
-            <View style={styles.salutation}>
-              <Text style={styles.salut}>{salut}{user && user.prenom ? `, ${user.prenom}` : ''}</Text>
-              <Text style={styles.salutSous}>Que cherchez-vous aujourd’hui ?</Text>
-            </View>
-            <TouchableOpacity
-              style={styles.boutonFavoris}
-              onPress={() => setVue({ type: 'favoris' })}
-              accessibilityRole="button"
-              accessibilityLabel={`Mes favoris${nombreFavoris > 0 ? `, ${nombreFavoris}` : ''}`}
-            >
-              <Ionicons name={nombreFavoris > 0 ? 'heart' : 'heart-outline'} size={22} color={nombreFavoris > 0 ? COLORS.rouge : COLORS.noir} />
-              {nombreFavoris > 0 ? <View style={styles.pastilleFavoris}><Text style={styles.pastilleFavorisTexte}>{nombreFavoris > 99 ? '99+' : nombreFavoris}</Text></View> : null}
-            </TouchableOpacity>
+          <View style={styles.salutation}>
+            <Text style={styles.salut}>{salut}{user && user.prenom ? `, ${user.prenom}` : ''}</Text>
+            <Text style={styles.salutSous}>Que cherchez-vous aujourd’hui ?</Text>
           </View>
 
           <BarreRecherche
@@ -490,20 +480,16 @@ export default function ClientHomeScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: COLORS.creme },
-  contenu: { width: '100%', maxWidth: 1400, alignSelf: 'center', paddingTop: 16 },
-  salutationLigne: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  boutonFavoris: { width: 46, height: 46, borderRadius: 23, backgroundColor: COLORS.blanc, borderWidth: 1, borderColor: '#E6E2D8', alignItems: 'center', justifyContent: 'center' },
-  pastilleFavoris: { position: 'absolute', top: -4, right: -4, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: COLORS.noir, alignItems: 'center', justifyContent: 'center' },
-  pastilleFavorisTexte: { color: COLORS.or, fontSize: 11, fontWeight: '800' },
-  salutation: { flex: 1 },
-  salut: { fontSize: 24, fontWeight: '900', color: COLORS.noir },
+  page: { flex: 1, backgroundColor: COLORS.fond },
+  contenu: { width: '100%', maxWidth: 1400, alignSelf: 'center', paddingTop: 2 },
+  salutation: { marginBottom: 14 },
+  salut: { fontSize: 34, fontFamily: POLICE_FORTE, color: COLORS.marine },
   salutSous: { fontSize: 14, color: COLORS.gris, marginTop: 2 },
 
-  puce: { backgroundColor: COLORS.blanc, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderColor: '#E6E2D8' },
-  puceActive: { backgroundColor: COLORS.noir, borderColor: COLORS.noir },
-  puceTexte: { fontSize: 13, fontWeight: '600', color: COLORS.noir },
-  puceTexteActive: { color: COLORS.or, fontWeight: '800' },
+  puce: { backgroundColor: COLORS.blanc, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 8 },
+  puceActive: { backgroundColor: COLORS.noir },
+  puceTexte: { fontSize: 13, fontWeight: '600', color: COLORS.marine },
+  puceTexteActive: { color: COLORS.blanc, fontWeight: '800' },
   puceToutes: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#FFF6DB', borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderColor: COLORS.or },
 
   actifs: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 12 },
@@ -511,8 +497,8 @@ const styles = StyleSheet.create({
   puceActifFiltreTexte: { fontSize: 12.5, fontWeight: '700', color: COLORS.noir, flexShrink: 1 },
   toutEffacer: { fontSize: 13, fontWeight: '700', color: COLORS.rouge },
 
-  titreLigne: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 26, marginBottom: 12, gap: 10 },
-  titreSection: { fontSize: 19, fontWeight: '900', color: COLORS.noir, flexShrink: 1 },
+  titreLigne: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 20, marginBottom: 10, gap: 10 },
+  titreSection: { fontSize: 22, fontFamily: POLICE, color: COLORS.marine, flexShrink: 1 },
   lien: { fontSize: 13, fontWeight: '700', color: COLORS.orFonce },
 
   erreur: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FDECEA', borderRadius: 10, padding: 12, marginBottom: 12 },

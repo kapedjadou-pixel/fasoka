@@ -4,8 +4,10 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
+import { OMBRE } from '../../theme/ombre';
 import { useAuth } from '../../context/AuthContext';
 import { ApiClient, ApiException } from '../../api/apiClient';
+import { useEspaceBarre } from '../../theme/barre';
 
 const DELAI_RENVOI = 60; // secondes avant de pouvoir redemander un code
 const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -15,6 +17,7 @@ function messageErreur(e) {
 }
 
 export default function SecurityScreen({ onRetour }) {
+  const espaceBarre = useEspaceBarre();
   const { user, mettreAJourUtilisateur } = useAuth();
   const [etape, setEtape] = useState('menu'); // 'menu' | 'formulaire' | 'code' | 'succes'
   const [type, setType] = useState(null); // 'mot_de_passe' | 'email'
@@ -125,7 +128,7 @@ export default function SecurityScreen({ onRetour }) {
   return (
     <ScrollView
       style={{ backgroundColor: COLORS.creme }}
-      contentContainerStyle={styles.container}
+      contentContainerStyle={[styles.container, { paddingBottom: espaceBarre }]}
       keyboardShouldPersistTaps="handled"
     >
       <TouchableOpacity onPress={retour} style={styles.retour}>
@@ -272,7 +275,7 @@ const styles = StyleSheet.create({
   retour: { paddingVertical: 6, marginBottom: 6, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center' },
   retourTexte: { fontSize: 15, color: COLORS.rouge, fontWeight: '600' },
   titre: { fontSize: 20, fontWeight: '800', marginBottom: 16, color: COLORS.noir },
-  liste: { backgroundColor: 'white', borderRadius: 12, overflow: 'hidden' },
+  liste: { ...OMBRE, backgroundColor: 'white', borderRadius: 12, overflow: 'hidden' },
   ligne: {
     padding: 14, borderBottomWidth: 1, borderBottomColor: '#f0f0f0',
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',

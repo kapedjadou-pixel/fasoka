@@ -16,7 +16,7 @@ export default function BandeauFavoris() {
 
 const styles = StyleSheet.create({
   bandeau: {
-    position: 'absolute', left: 16, right: 16, bottom: 90, zIndex: 50, alignSelf: 'center', maxWidth: 520,
+    position: 'absolute', left: 16, right: 16, bottom: 110, zIndex: 50, alignSelf: 'center', maxWidth: 520,
     backgroundColor: COLORS.noir, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 16,
   },
   texte: { color: COLORS.blanc, fontSize: 13.5, lineHeight: 19, textAlign: 'center' },

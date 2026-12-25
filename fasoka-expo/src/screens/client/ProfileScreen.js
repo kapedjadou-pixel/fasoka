@@ -6,11 +6,13 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
+import { OMBRE } from '../../theme/ombre';
 import { useAuth } from '../../context/AuthContext';
 import { ApiClient, ApiException } from '../../api/apiClient';
 import EditProfileScreen from './EditProfileScreen';
 import SecurityScreen from './SecurityScreen';
 import AProposScreen from './AProposScreen';
+import { useEspaceBarre } from '../../theme/barre';
 
 // Fait en sorte que le bouton Retour (navigateur ou téléphone) ferme la sous-page ouverte
 // au lieu de quitter l'application.
@@ -73,6 +75,7 @@ function LigneMenu({ libelle, icone, onPress, derniere }) {
 }
 
 export default function ProfileScreen({ navigation }) {
+  const espaceBarre = useEspaceBarre();
   const { user, deconnexion, mettreAJourUtilisateur } = useAuth();
   const [vue, setVue] = useState('accueil'); // 'accueil' | 'modifier' | 'securite' | 'apropos'
   const [envoiPhoto, setEnvoiPhoto] = useState(false);
@@ -123,7 +126,7 @@ export default function ProfileScreen({ navigation }) {
   const lettre = user && user.prenom ? user.prenom.charAt(0).toUpperCase() : '?';
 
   return (
-    <ScrollView style={{ backgroundColor: COLORS.creme }} contentContainerStyle={styles.container}>
+    <ScrollView style={{ backgroundColor: COLORS.creme }} contentContainerStyle={[styles.container, { paddingBottom: espaceBarre }]}>
       <TouchableOpacity onPress={changerPhoto} disabled={envoiPhoto} style={styles.avatarZone}>
         {user && user.photo_profil_url ? (
           <Image source={{ uri: user.photo_profil_url }} style={styles.avatarImage} resizeMode="cover" />
@@ -189,7 +192,7 @@ const styles = StyleSheet.create({
     borderRadius: 20, borderWidth: 1.5, borderColor: COLORS.noir, backgroundColor: 'white',
   },
   boutonModifierTexte: { fontSize: 13, fontWeight: '600', color: COLORS.noir, marginLeft: 6 },
-  liste: { backgroundColor: 'white', borderRadius: 12, width: '100%', overflow: 'hidden' },
+  liste: { ...OMBRE, backgroundColor: 'white', borderRadius: 12, width: '100%', overflow: 'hidden' },
   ligneListe: {
     padding: 14, borderBottomWidth: 1, borderBottomColor: '#f0f0f0',
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',

@@ -4,6 +4,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
+import { OMBRE } from '../../theme/ombre';
 import { ApiClient, ApiException } from '../../api/apiClient';
 import { useSpace } from '../../context/SpaceContext';
 import { useAuth } from '../../context/AuthContext';
@@ -18,6 +19,7 @@ import ActionsRapides from '../../components/dashboard/ActionsRapides';
 import PlansBoutique from '../../components/dashboard/PlansBoutique';
 import { fcfa, jourComplet, pluriel } from '../../components/dashboard/format';
 import MaBoutiqueScreen from './MaBoutiqueScreen';
+import { useEspaceBarre } from '../../theme/barre';
 
 const LARGEUR_MAX = 1100;
 
@@ -41,6 +43,7 @@ function Section({ titre, action, onAction, children, style }) {
 // produits les plus vendus, dernières commandes, actions rapides et formules. Tous les chiffres viennent du serveur
 // (commandes, produits et avis réels) : rien n'est inventé, et ce qui n'existe pas encore est dit clairement.
 export default function BoutiqueDashboardScreen({ navigation }) {
+  const espaceBarre = useEspaceBarre();
   const { maBoutique } = useSpace();
   const { user } = useAuth();
   const { nonLusBoutique } = useMessagerie();
@@ -158,15 +161,15 @@ export default function BoutiqueDashboardScreen({ navigation }) {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: COLORS.creme }}
-      contentContainerStyle={{ paddingBottom: 40 }}
+      contentContainerStyle={{ paddingBottom: espaceBarre }}
       refreshControl={<RefreshControl refreshing={actualisation && !premierChargement} onRefresh={() => charger(periode)} tintColor={COLORS.or} />}
     >
       <View style={styles.contenu}>
         {/* En-tête de la boutique */}
         <View style={styles.entete}>
           <View style={styles.enteteLogo}>
-            {d.boutique.logo_url ? (
-              <Image source={{ uri: d.boutique.logo_url }} style={{ width: '100%', height: '100%' }} />
+            {maBoutique?.logo_url || d.boutique.logo_url ? (
+              <Image source={{ uri: maBoutique?.logo_url || d.boutique.logo_url }} style={{ width: '100%', height: '100%' }} />
             ) : (
               <Ionicons name="storefront" size={26} color={COLORS.noir} />
             )}
@@ -322,18 +325,18 @@ const styles = StyleSheet.create({
   reessayerTexte: { fontWeight: '800', color: COLORS.noir },
 
   contenu: { width: '100%', maxWidth: LARGEUR_MAX, alignSelf: 'center', padding: 16 },
-  entete: { flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.noir, borderRadius: 16, padding: 16 },
+  entete: { ...OMBRE, flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.marine, borderRadius: 16, padding: 16 },
   enteteLogo: { width: 56, height: 56, borderRadius: 16, backgroundColor: COLORS.or, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   salutation: { fontSize: 12.5, color: 'rgba(255,255,255,0.7)' },
   nomBoutique: { fontSize: 20, fontWeight: '900', color: COLORS.blanc, flexShrink: 1 },
-  enteteDetails: { fontSize: 12.5, color: COLORS.or, marginTop: 2 },
+  enteteDetails: { fontSize: 12.5, color: COLORS.jaune, marginTop: 2 },
   bandeauErreur: { backgroundColor: '#FDECEA', borderRadius: 10, padding: 10, marginTop: 12 },
   bandeauErreurTexte: { color: COLORS.rouge, fontSize: 13 },
 
   blocPeriode: { marginTop: 16 },
   resumePeriode: { fontSize: 12.5, color: COLORS.gris, marginTop: 10 },
 
-  hero: { backgroundColor: COLORS.blanc, borderRadius: 16, padding: 18, marginTop: 14, borderWidth: 1, borderColor: '#EFECE4', borderLeftWidth: 5, borderLeftColor: COLORS.or },
+  hero: { ...OMBRE, backgroundColor: COLORS.blanc, borderRadius: 16, padding: 18, marginTop: 14, borderWidth: 1, borderColor: '#EFECE4', borderLeftWidth: 5, borderLeftColor: COLORS.or },
   heroLibelle: { fontSize: 13, fontWeight: '700', color: COLORS.gris },
   heroValeur: { fontSize: 32, fontWeight: '900', color: COLORS.noir, marginTop: 4 },
   heroEvolution: { fontSize: 13.5, fontWeight: '800' },
@@ -345,15 +348,15 @@ const styles = StyleSheet.create({
   sectionEntete: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
   sectionTitre: { fontSize: 16, fontWeight: '900', color: COLORS.noir },
   sectionAction: { fontSize: 13, fontWeight: '700', color: COLORS.orFonce },
-  texteSection: { fontSize: 13.5, color: COLORS.gris, lineHeight: 19, backgroundColor: COLORS.blanc, borderRadius: 14, padding: 16, overflow: 'hidden' },
+  texteSection: { ...OMBRE, fontSize: 13.5, color: COLORS.gris, lineHeight: 19, backgroundColor: COLORS.blanc, borderRadius: 14, padding: 16, overflow: 'hidden' },
 
-  ligneProduit: { flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.blanc, borderRadius: 12, padding: 10, marginBottom: 8, borderWidth: 1, borderColor: '#EFECE4' },
+  ligneProduit: { ...OMBRE, flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.blanc, borderRadius: 12, padding: 10, marginBottom: 8, borderWidth: 1, borderColor: '#EFECE4' },
   rang: { width: 22, fontSize: 14, fontWeight: '900', color: COLORS.orFonce },
   miniature: { width: 40, height: 40, borderRadius: 8, backgroundColor: COLORS.creme, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginRight: 10 },
   produitNom: { fontSize: 13.5, fontWeight: '700', color: COLORS.noir },
   produitDetail: { fontSize: 12, color: COLORS.gris, marginTop: 2 },
 
-  ligneCommande: { flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.blanc, borderRadius: 12, padding: 12, marginBottom: 8, borderWidth: 1, borderColor: '#EFECE4' },
+  ligneCommande: { ...OMBRE, flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.blanc, borderRadius: 12, padding: 12, marginBottom: 8, borderWidth: 1, borderColor: '#EFECE4' },
   commandeClient: { fontSize: 14, fontWeight: '700', color: COLORS.noir },
   commandeDetail: { fontSize: 12, color: COLORS.gris, marginTop: 2 },
   statut: { borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4, marginLeft: 10 },

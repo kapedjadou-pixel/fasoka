@@ -12,6 +12,7 @@ import useRetourEnArriere from '../../hooks/useRetourEnArriere';
 import ModaleConfirmation from '../../components/ModaleConfirmation';
 import CarteCommande from '../../components/commandes/CarteCommande';
 import DetailCommande from '../../components/commandes/DetailCommande';
+import { useEspaceBarre } from '../../theme/barre';
 
 const EN_COURS = ['confirmee', 'en_preparation', 'prete'];
 const ONGLETS = [
@@ -25,6 +26,7 @@ const ONGLETS = [
 // Commandes reçues par la boutique : onglets avec compteurs, traitement en un geste (confirmer, préparer, prête, livrée),
 // annulation avec confirmation, appel du client, détail complet. Actualisation automatique toutes les 30 secondes.
 export default function OrdersScreen() {
+  const espaceBarre = useEspaceBarre();
   const { maBoutique } = useSpace();
   const estAffiche = useIsFocused();
   const [commandes, setCommandes] = useState(null);
@@ -125,7 +127,7 @@ export default function OrdersScreen() {
       <FlatList
         data={visibles}
         keyExtractor={(c) => c.id}
-        contentContainerStyle={styles.liste}
+        contentContainerStyle={[styles.liste, { paddingBottom: espaceBarre }]}
         refreshing={actualisation}
         onRefresh={actualiser}
         ListHeaderComponent={

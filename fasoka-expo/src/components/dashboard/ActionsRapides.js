@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
+import { OMBRE } from '../../theme/ombre';
 
 // Grandes cartes d'accès direct aux opérations courantes.
 // `actions` : [{ cle, icone, titre, sousTitre, badge?, couleur, fond, onPress }]
@@ -36,7 +37,7 @@ export default function ActionsRapides({ actions, colonnes }) {
 
 const styles = StyleSheet.create({
   grille: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 },
-  carte: { flex: 1, backgroundColor: COLORS.blanc, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: '#EFECE4', minHeight: 132 },
+  carte: { ...OMBRE, flex: 1, backgroundColor: COLORS.blanc, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: '#EFECE4', minHeight: 132 },
   icone: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   badge: {
     position: 'absolute', top: -6, right: -6, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5,

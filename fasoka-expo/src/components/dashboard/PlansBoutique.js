@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
+import { OMBRE } from '../../theme/ombre';
 import { PLANS, CONTACT_PRO_LIEN } from '../../config/plans';
 import { ouvrirLien } from '../../config/liens';
 
@@ -48,7 +49,7 @@ export default function PlansBoutique({ plan }) {
 }
 
 const styles = StyleSheet.create({
-  carte: { backgroundColor: COLORS.blanc, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: '#EFECE4', flex: 1 },
+  carte: { ...OMBRE, backgroundColor: COLORS.blanc, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: '#EFECE4', flex: 1 },
   cartePro: { backgroundColor: COLORS.noir, borderColor: COLORS.noir },
   carteActuelle: { borderColor: COLORS.or, borderWidth: 2 },
   entete: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },

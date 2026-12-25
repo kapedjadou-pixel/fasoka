@@ -7,8 +7,10 @@ import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
 import { ApiClient, ApiException } from '../../api/apiClient';
+import { useEspaceBarre } from '../../theme/barre';
 
 export default function ProductGalleryScreen({ route }) {
+  const espaceBarre = useEspaceBarre();
   const { productId, productNom } = route.params;
   const [images, setImages] = useState([]);
   const [chargement, setChargement] = useState(true);
@@ -91,7 +93,7 @@ export default function ProductGalleryScreen({ route }) {
         <FlatList
           data={images}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={{ padding: 12 }}
+          contentContainerStyle={{ padding: 12, paddingBottom: espaceBarre + 70 }}
           renderItem={({ item, index }) => (
             <View style={styles.ligne}>
               <Image source={{ uri: item.image_url }} style={styles.miniature} />
@@ -112,7 +114,7 @@ export default function ProductGalleryScreen({ route }) {
         />
       )}
 
-      <TouchableOpacity style={styles.fab} onPress={ajouterPhoto} disabled={envoiEnCours}>
+      <TouchableOpacity style={[styles.fab, { bottom: espaceBarre }]} onPress={ajouterPhoto} disabled={envoiEnCours}>
         {envoiEnCours ? <ActivityIndicator color={COLORS.noir} /> : <Ionicons name="camera" size={22} color={COLORS.noir} />}
       </TouchableOpacity>
     </View>

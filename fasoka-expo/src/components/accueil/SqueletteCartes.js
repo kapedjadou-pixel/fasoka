@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Animated, Easing, Platform, StyleSheet } from 'react-native';
 import { COLORS } from '../../theme/colors';
+import { OMBRE } from '../../theme/ombre';
 
 const NATIF = Platform.OS !== 'web';
 
@@ -35,6 +36,6 @@ export default function SqueletteCartes({ nombre = 8, largeur, ecart }) {
 }
 
 const styles = StyleSheet.create({
-  carte: { backgroundColor: COLORS.blanc, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: '#EFECE4' },
+  carte: { ...OMBRE, backgroundColor: COLORS.blanc, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: '#EFECE4' },
   ligne: { height: 11, borderRadius: 6, backgroundColor: '#ECE9E2' },
 });

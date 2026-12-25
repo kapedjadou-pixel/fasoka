@@ -12,10 +12,10 @@ export function IconeOnglet({ nom, focused, color, size }) {
 }
 
 // ---------- Pastille dorée animée (barre de l'espace client) ----------
-export const DIAMETRE_PASTILLE = 32; // diamètre du cercle au repos
+export const DIAMETRE_PASTILLE = 36; // diamètre du cercle au repos
 const ECHELLE_ACTIVE = 1.15; // agrandissement de l'onglet actif
 const DUREE_ANIMATION = 220; // en millisecondes
-const COULEUR_ICONE_REPOS = '#555555';
+const COULEUR_ICONE_REPOS = COLORS.blanc;
 const TAILLE_ICONE = 19;
 
 // Vrai si l'utilisateur a demandé de réduire les animations dans les réglages de son appareil
@@ -73,11 +73,11 @@ function PastilleOnglet({ focused, rendu, fixe = false }) {
       <View style={[styles.calque, styles.fondDiscret]} />
       <Animated.View style={[styles.calque, styles.fondPlein, { opacity: progression }]} />
       {fixe ? (
-        <View style={styles.calque}>{rendu(COLORS.noir, true)}</View>
+        <View style={styles.calque}>{rendu(COLORS.blanc, true)}</View>
       ) : (
         <>
           <Animated.View style={[styles.calque, { opacity: repos }]}>{rendu(COULEUR_ICONE_REPOS, false)}</Animated.View>
-          <Animated.View style={[styles.calque, { opacity: progression }]}>{rendu(COLORS.noir, true)}</Animated.View>
+          <Animated.View style={[styles.calque, { opacity: progression }]}>{rendu(COLORS.blanc, true)}</Animated.View>
         </>
       )}
     </Animated.View>
@@ -122,11 +122,11 @@ const styles = StyleSheet.create({
   },
   fondDiscret: {
     borderRadius: DIAMETRE_PASTILLE / 2,
-    backgroundColor: 'rgba(255, 198, 30, 0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 198, 30, 0.55)',
+    backgroundColor: COLORS.noir,
+    borderWidth: 2,
+    borderColor: COLORS.blanc,
   },
-  fondPlein: { borderRadius: DIAMETRE_PASTILLE / 2, backgroundColor: COLORS.or },
+  fondPlein: { borderRadius: DIAMETRE_PASTILLE / 2, backgroundColor: COLORS.marine, borderWidth: 2, borderColor: COLORS.blanc },
   photo: {
     width: DIAMETRE_PASTILLE - 6,
     height: DIAMETRE_PASTILLE - 6,
