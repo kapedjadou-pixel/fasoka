@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { View, ActivityIndicator } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
@@ -17,6 +16,7 @@ import SignupScreen from './src/screens/auth/SignupScreen';
 import ConditionsScreen from './src/screens/auth/ConditionsScreen';
 import { MessagerieProvider } from './src/context/MessagerieContext';
 import { CommandesProvider } from './src/context/CommandesContext';
+import EcranChargement from './src/components/EcranChargement';
 import BandeauMiseAJour from './src/components/BandeauMiseAJour';
 import ShopCreationScreen from './src/screens/boutique/ShopCreationScreen';
 import ClientTabs from './src/navigation/ClientTabs';
@@ -56,11 +56,7 @@ function RacineApp() {
   // Pendant qu'on cherche une session enregistrée, on affiche un écran d'attente
   // (sinon l'écran de connexion clignoterait à chaque actualisation de la page)
   if (chargementSession) {
-    return (
-      <View style={{ flex: 1, backgroundColor: COLORS.noir, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator size="large" color={COLORS.or} />
-      </View>
-    );
+    return <EcranChargement />;
   }
 
   if (!user) return <EcranAuth />;
@@ -86,7 +82,7 @@ function RacineApp() {
 export default function App() {
   // Police des titres (en cas d'échec de chargement, la police du téléphone est utilisée)
   const [policesPretes, erreurPolices] = useFonts({ LeagueSpartan_700Bold, LeagueSpartan_800ExtraBold });
-  if (!policesPretes && !erreurPolices) return null;
+  if (!policesPretes && !erreurPolices) return <EcranChargement />;
 
   return (
     <SafeAreaProvider>
