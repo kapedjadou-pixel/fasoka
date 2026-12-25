@@ -1,0 +1,37 @@
+name: Mise à jour de l'application
+
+on:
+  push:
+    branches: [main]
+    paths: ['fasoka-expo/**']
+  workflow_dispatch: # permet aussi de lancer à la main depuis GitHub
+
+concurrency:
+  group: eas-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: fasoka-expo
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm install --no-audit --no-fund
+
+      - name: Publier la mise à jour
+        run: eas update --channel preview --platform android --message "$MESSAGE" --non-interactive
+        env:
+          EXPO_PUBLIC_API_URL: https://fasoka-backend.onrender.com/api
+          MESSAGE: ${{ github.event.head_commit.message || 'Mise à jour manuelle' }}
