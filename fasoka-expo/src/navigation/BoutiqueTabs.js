@@ -4,6 +4,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { COLORS } from '../theme/colors';
 import { useSpace } from '../context/SpaceContext';
 import { useMessagerie } from '../context/MessagerieContext';
+import ClocheNotifications from '../components/ClocheNotifications';
 import { BarreOnglets } from './ClientTabs';
 import BoutiqueDashboardScreen from '../screens/boutique/BoutiqueDashboardScreen';
 import CatalogScreen from '../screens/boutique/CatalogScreen';
@@ -41,6 +42,7 @@ export default function BoutiqueTabs({ onSelectClient }) {
       screenOptions={{
         headerStyle: { backgroundColor: COLORS.marine },
         headerTintColor: COLORS.blanc,
+        headerRight: () => <ClocheNotifications couleur={COLORS.blanc} />,
         headerTitle: maBoutique?.nom_boutique || 'Ma Boutique',
       }}
     >

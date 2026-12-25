@@ -1,4 +1,5 @@
 const db = require('../config/database');
+const { notifierNouvelleCommande, notifierStatut } = require('../services/notifications');
 const { isUuid } = require('../middleware/auth');
 const { notifierChangementStatut } = require('../services/commandeNotifications');
 require('dotenv').config();
@@ -208,6 +209,7 @@ async function createOrder(req, res, next) {
     );
 
     await client.query('COMMIT');
+    notifierNouvelleCommande(order.id);
     res.status(201).json({ order, transaction: transactionResult.rows[0] });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
@@ -438,6 +440,8 @@ async function updateOrderStatus(req, res, next) {
 
     await client.query('COMMIT');
     res.json(result.rows[0]);
+
+    notifierStatut(req.order.id, statut);
 
     // Email au client (en arrière-plan, sans effet sur la commande en cas d'échec)
     notifierChangementStatut(req.order.id, statut).catch((e) =>

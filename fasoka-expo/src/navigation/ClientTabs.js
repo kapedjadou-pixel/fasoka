@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View, Text, Image, Pressable, Platform, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { CommonActions } from '@react-navigation/native';
@@ -11,6 +11,8 @@ import { useMessagerie } from '../context/MessagerieContext';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { POLICE_FORTE } from '../theme/polices';
 import { useFavoris } from '../context/FavorisContext';
+import ClocheNotifications from '../components/ClocheNotifications';
+import { useNotifications } from '../context/NotificationsContext';
 import SpaceSwitcher from '../components/SpaceSwitcher';
 import { IconePastille, IconeProfil } from '../components/IconesOnglets';
 import ClientHomeScreen from '../screens/client/ClientHomeScreen';
@@ -109,6 +111,19 @@ function TitreMarque() {
 // de la navigation (`state.index`) et reproduit le comportement standard des onglets :
 // événement « tabPress » (utilisé par l'écran d'accueil), navigation vers l'écran, appui long.
 export function BarreOnglets({ state, descriptors, navigation, insets, onSelectClient, onSelectBoutique }) {
+  // Clic sur une notification : on ouvre le bon onglet (la racine a déjà choisi le bon espace)
+  const { cible, consommer } = useNotifications();
+  const espace = state.routeNames.includes('Accueil') ? 'client' : 'boutique';
+  useEffect(() => {
+    if (!cible || cible.cote !== espace) return;
+    if (cible.type === 'message') {
+      navigation.navigate('Messages', { ouvrirConversation: { conversation: cible.cible, cle: cible.cle } });
+    } else {
+      navigation.navigate(espace === 'client' ? 'Historique' : 'Commandes', { ouvrir: cible.cible.id, cle: cible.cle });
+    }
+    consommer();
+  }, [cible]);
+
   // Le panier s'ouvre depuis l'en-tête : il n'apparaît pas dans la barre
   const elements = state.routes.map((route, index) => {
         if (route.name === 'Panier') return null;
@@ -240,7 +255,6 @@ const styles = StyleSheet.create({
 function ActionsEntete({ navigation }) {
   const { nombre } = useFavoris();
   const { nombreArticles } = useCart();
-  const { misesAJour } = useCommandes();
 
   const bouton = (libelle, icone, couleur, compte, action) => (
     <Pressable onPress={action} hitSlop={6} accessibilityRole="button" accessibilityLabel={compte > 0 ? `${libelle}, ${compte}` : libelle} style={entete.bouton}>
@@ -256,8 +270,7 @@ function ActionsEntete({ navigation }) {
       {bouton('Mes favoris', nombre > 0 ? 'heart' : 'heart-plus-outline', nombre > 0 ? COLORS.rouge : COLORS.noirClair, nombre,
         () => navigation.navigate('Accueil', { favoris: Date.now() }))}
       {bouton('Panier', 'cart', '#4F5BD5', nombreArticles, () => navigation.navigate('Panier'))}
-      {/* Notifications : ouvre l'historique, où arrivent les mises à jour de commandes */}
-      {bouton('Notifications', 'notifications', '#9A9A9A', misesAJour, () => navigation.navigate('Historique'))}
+      <ClocheNotifications />
     </View>
   );
 }

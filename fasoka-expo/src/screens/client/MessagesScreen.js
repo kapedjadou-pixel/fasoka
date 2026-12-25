@@ -21,6 +21,13 @@ export default function MessagesScreen({ navigation, route }) {
 
   useRetourEnArriere(ouverte !== null, () => setOuverte(null));
 
+  // Conversation demandée depuis une notification
+  const notif = route?.params?.ouvrirConversation;
+  useEffect(() => {
+    const d = notif;
+    if (d) setOuverte({ conversation: d.conversation, brouillon: '' });
+  }, [notif?.cle]);
+
   const demande = route && route.params && route.params.ouvrir;
   useEffect(() => {
     if (!demande || demandeTraitee.current === demande.cle) return;
@@ -48,6 +55,7 @@ export default function MessagesScreen({ navigation, route }) {
     return (
       <View style={{ flex: 1, backgroundColor: COLORS.blanc, paddingBottom: espaceBarre }}>
         <ChatConversation
+          key={ouverte.conversation.id}
           key={ouverte.conversation.id}
           conversation={ouverte.conversation}
           cote="client"

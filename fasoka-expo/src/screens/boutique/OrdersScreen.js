@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useEffect, useCallback, useState } from 'react';
 import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useIsFocused } from '@react-navigation/native';
@@ -25,7 +25,7 @@ const ONGLETS = [
 
 // Commandes reçues par la boutique : onglets avec compteurs, traitement en un geste (confirmer, préparer, prête, livrée),
 // annulation avec confirmation, appel du client, détail complet. Actualisation automatique toutes les 30 secondes.
-export default function OrdersScreen() {
+export default function OrdersScreen({ route }) {
   const espaceBarre = useEspaceBarre();
   const { maBoutique } = useSpace();
   const estAffiche = useIsFocused();
@@ -38,6 +38,10 @@ export default function OrdersScreen() {
   const [actualisation, setActualisation] = useState(false);
 
   useRetourEnArriere(ouverte !== null, () => setOuverte(null));
+
+  useEffect(() => {
+    if (route?.params?.ouvrir) setOuverte(route.params.ouvrir);
+  }, [route?.params?.cle]);
 
   const charger = useCallback(async () => {
     if (!maBoutique) return;

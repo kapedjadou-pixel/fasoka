@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { COLORS } from '../../theme/colors';
@@ -10,7 +10,7 @@ import { useEspaceBarre } from '../../theme/barre';
 
 // Onglet « Messages » de l'espace boutique : discussions avec les clients.
 // Toute l'équipe de la boutique voit les mêmes discussions et peut répondre.
-export default function BoutiqueMessagesScreen() {
+export default function BoutiqueMessagesScreen({ route }) {
   const espaceBarre = useEspaceBarre();
   const { maBoutique } = useSpace();
   const estAffiche = useIsFocused();
@@ -18,10 +18,18 @@ export default function BoutiqueMessagesScreen() {
 
   useRetourEnArriere(ouverte !== null, () => setOuverte(null));
 
+  // Conversation demandée depuis une notification
+  const notif = route?.params?.ouvrirConversation;
+  useEffect(() => {
+    const d = notif;
+    if (d) setOuverte(d.conversation);
+  }, [notif?.cle]);
+
   if (ouverte) {
     return (
       <View style={{ flex: 1, backgroundColor: COLORS.blanc, paddingBottom: espaceBarre }}>
         <ChatConversation
+          key={ouverte.id}
           key={ouverte.id}
           conversation={ouverte}
           cote="boutique"

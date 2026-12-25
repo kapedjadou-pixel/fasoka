@@ -16,6 +16,7 @@ import SignupScreen from './src/screens/auth/SignupScreen';
 import ConditionsScreen from './src/screens/auth/ConditionsScreen';
 import { MessagerieProvider } from './src/context/MessagerieContext';
 import { CommandesProvider } from './src/context/CommandesContext';
+import { NotificationsProvider, useNotifications } from './src/context/NotificationsContext';
 import EcranChargement from './src/components/EcranChargement';
 import BandeauMiseAJour from './src/components/BandeauMiseAJour';
 import ShopCreationScreen from './src/screens/boutique/ShopCreationScreen';
@@ -37,6 +38,7 @@ function EcranAuth() {
 // Racine de navigation : bascule entre connexion / espace client / création boutique / espace boutique.
 function RacineApp() {
   const { user, chargementSession } = useAuth();
+  const { cible } = useNotifications();
   const { aUneBoutique, setMaBoutique } = useSpace();
   const [espaceActif, setEspaceActif] = useState('client'); // 'client' | 'creation-boutique' | 'boutique'
 
@@ -52,6 +54,12 @@ function RacineApp() {
         .catch(() => {});
     }
   }, [user]);
+
+  // Une notification peut concerner l'autre espace : on bascule
+  useEffect(() => {
+    if (cible?.cote === 'client') setEspaceActif('client');
+    if (cible?.cote === 'boutique' && aUneBoutique) setEspaceActif('boutique');
+  }, [cible?.cle, aUneBoutique]);
 
   // Pendant qu'on cherche une session enregistrée, on affiche un écran d'attente
   // (sinon l'écran de connexion clignoterait à chaque actualisation de la page)
@@ -88,6 +96,7 @@ export default function App() {
     <SafeAreaProvider>
       <AuthProvider>
         <SpaceProvider>
+        <NotificationsProvider>
           <CartProvider>
             <FavorisProvider>
             <MessagerieProvider>
@@ -101,6 +110,7 @@ export default function App() {
             </MessagerieProvider>
             </FavorisProvider>
           </CartProvider>
+        </NotificationsProvider>
         </SpaceProvider>
       </AuthProvider>
     </SafeAreaProvider>

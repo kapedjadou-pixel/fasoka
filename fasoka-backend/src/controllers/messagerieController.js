@@ -1,4 +1,5 @@
 const db = require('../config/database');
+const { notifierMessage } = require('../services/notifications');
 const { isUuid } = require('../middleware/auth');
 const {
   classerFichier, cloudinaryConfigure, nettoyerNom, envoyerVersCloudinary,
@@ -370,6 +371,7 @@ async function enregistrerMessage({ conversationId, cote, userId, contenu, piece
       p.taille || null, p.duree || null, p.largeur || null, p.hauteur || null,
     ]
   );
+  notifierMessage(conversationId, cote, result.rows[0]);
   return result.rows[0];
 }
 

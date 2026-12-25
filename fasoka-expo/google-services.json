@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "455034537995",
+    "project_id": "fasoka-14fdb",
+    "storage_bucket": "fasoka-14fdb.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:455034537995:android:3ba8ec3fa963724f7b5f0e",
+        "android_client_info": {
+          "package_name": "com.fasoka.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDDcpeZRQpr9UJ79JWqV8mKSJXWfWUCsis"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
