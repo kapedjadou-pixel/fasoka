@@ -225,7 +225,7 @@ const styles = StyleSheet.create({
   retour: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 6, alignSelf: 'flex-start' },
   retourTexte: { fontSize: 15, fontWeight: '700', color: COLORS.noir },
   contenu: { width: '100%', maxWidth: 1400, alignSelf: 'center', paddingTop: 14 },
-  entete: { backgroundColor: COLORS.noir, borderRadius: 18, padding: 18 },
+  entete: { backgroundColor: COLORS.marine, borderRadius: 18, padding: 18 },
   enteteHaut: { flexDirection: 'row', alignItems: 'center' },
   nom: { fontSize: 22, fontWeight: '900', color: COLORS.blanc, flexShrink: 1 },
   sousNom: { fontSize: 13, color: COLORS.or, marginTop: 3 },
