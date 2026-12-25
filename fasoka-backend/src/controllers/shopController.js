@@ -1,4 +1,6 @@
 const db = require('../config/database');
+const streamifier = require('streamifier');
+const cloudinary = require('../config/cloudinary');
 const { isUuid } = require('../middleware/auth');
 
 // POST /api/shops - Créer une boutique (bascule vers l'espace boutique)
@@ -110,6 +112,33 @@ async function updateShop(req, res, next) {
   }
 }
 
+// POST /api/shops/:shopId/logo  (multipart/form-data, champ "image")
+async function uploadLogo(req, res, next) {
+  try {
+    if (!req.file) return res.status(400).json({ error: 'Aucune image reçue.' });
+
+    const ancien = await db.query(`SELECT logo_url FROM shops WHERE id = $1`, [req.params.shopId]);
+    const image = await new Promise((resolve, reject) => {
+      const flux = cloudinary.uploader.upload_stream(
+        { folder: 'fasoka/logos', transformation: [{ width: 400, height: 400, crop: 'fill', gravity: 'auto', quality: 'auto' }] },
+        (err, resultat) => (err ? reject(err) : resolve(resultat))
+      );
+      streamifier.createReadStream(req.file.buffer).pipe(flux);
+    });
+
+    const maj = await db.query(
+      `UPDATE shops SET logo_url = $1, updated_at = NOW() WHERE id = $2 RETURNING *`,
+      [image.secure_url, req.params.shopId]
+    );
+
+    const precedent = (ancien.rows[0]?.logo_url || '').match(/fasoka\/logos\/[^./]+/);
+    if (precedent) await cloudinary.uploader.destroy(precedent[0]).catch(() => {});
+    res.json(maj.rows[0]);
+  } catch (err) {
+    next(err);
+  }
+}
+
 // POST /api/shops/:shopId/follow - Un client s'abonne à une boutique
 async function followShop(req, res, next) {
   try {
@@ -208,5 +237,5 @@ async function unfollowShop(req, res, next) {
 }
 
 module.exports = {
-  createShop, myShops, getShop, getShopPublic, updateShop, followShop, suiviBoutique, unfollowShop, shopStats,
+  createShop, myShops, getShop, getShopPublic, updateShop, followShop, suiviBoutique, unfollowShop, shopStats, uploadLogo,
 };

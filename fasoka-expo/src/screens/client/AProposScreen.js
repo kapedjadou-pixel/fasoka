@@ -2,7 +2,9 @@ import React from 'react';
 import { View, Text, Image, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
+import { OMBRE } from '../../theme/ombre';
 import { LIENS, ouvrirLien } from '../../config/liens';
+import { useEspaceBarre } from '../../theme/barre';
 
 const LOGO = require('../../../assets/logo.png');
 const LOGO_RATIO = 247 / 237; // largeur / hauteur du logo
@@ -26,8 +28,9 @@ function LigneLien({ libelle, icone, url, derniere }) {
 
 // Profil > À propos : présentation de FASOKA et liens vers les informations légales
 export default function AProposScreen({ onRetour }) {
+  const espaceBarre = useEspaceBarre();
   return (
-    <ScrollView style={{ backgroundColor: COLORS.creme }} contentContainerStyle={styles.container}>
+    <ScrollView style={{ backgroundColor: COLORS.creme }} contentContainerStyle={[styles.container, { paddingBottom: espaceBarre }]}>
       <TouchableOpacity onPress={onRetour} style={styles.retour}>
         <Ionicons name="chevron-back" size={18} color={COLORS.rouge} />
         <Text style={styles.retourTexte}>Retour</Text>
@@ -61,7 +64,7 @@ const styles = StyleSheet.create({
   retourTexte: { fontSize: 15, color: COLORS.rouge, fontWeight: '600' },
   titre: { fontSize: 20, fontWeight: '800', marginBottom: 16, color: COLORS.noir },
 
-  carteMarque: {
+  carteMarque: { ...OMBRE,
     backgroundColor: COLORS.noir,
     borderRadius: 16,
     alignItems: 'center',
@@ -75,7 +78,7 @@ const styles = StyleSheet.create({
   description: { fontSize: 14, color: COLORS.noir, lineHeight: 21, marginBottom: 22 },
   titreSection: { fontSize: 13, fontWeight: '700', color: COLORS.gris, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 },
 
-  liste: { backgroundColor: 'white', borderRadius: 12, overflow: 'hidden' },
+  liste: { ...OMBRE, backgroundColor: 'white', borderRadius: 12, overflow: 'hidden' },
   ligne: {
     padding: 14,
     borderBottomWidth: 1,

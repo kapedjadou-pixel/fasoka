@@ -9,6 +9,7 @@ import useActualisation from '../../hooks/useActualisation';
 import useRetourEnArriere from '../../hooks/useRetourEnArriere';
 import CarteCommande from '../../components/commandes/CarteCommande';
 import DetailCommande from '../../components/commandes/DetailCommande';
+import { useEspaceBarre } from '../../theme/barre';
 
 const EN_COURS = ['en_attente', 'confirmee', 'en_preparation', 'prete'];
 const FILTRES = [
@@ -21,6 +22,7 @@ const FILTRES = [
 // Historique des commandes du client : liste filtrable avec statuts colorés, détail avec suivi par étapes.
 // Une pastille « Mis à jour » repère les commandes dont le statut a changé depuis la dernière visite.
 export default function HistoryScreen({ navigation, route }) {
+  const espaceBarre = useEspaceBarre();
   const estAffiche = useIsFocused();
   const { marquerVu } = useCommandes();
   const [commandes, setCommandes] = useState(null);
@@ -105,7 +107,7 @@ export default function HistoryScreen({ navigation, route }) {
       <FlatList
         data={visibles}
         keyExtractor={(c) => c.id}
-        contentContainerStyle={styles.liste}
+        contentContainerStyle={[styles.liste, { paddingBottom: espaceBarre }]}
         refreshing={actualisation}
         onRefresh={actualiser}
         ListHeaderComponent={

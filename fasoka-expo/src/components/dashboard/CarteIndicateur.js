@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
+import { OMBRE } from '../../theme/ombre';
 
 const VERT = '#15803D';
 
@@ -45,7 +46,7 @@ export default function CarteIndicateur({
 }
 
 const styles = StyleSheet.create({
-  carte: { backgroundColor: COLORS.blanc, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: '#EFECE4' },
+  carte: { ...OMBRE, backgroundColor: COLORS.blanc, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: '#EFECE4' },
   entete: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   icone: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   valeur: { fontSize: 22, fontWeight: '800', color: COLORS.noir, marginTop: 10 },

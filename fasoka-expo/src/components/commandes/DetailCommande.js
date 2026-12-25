@@ -2,6 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, StyleSheet, RefreshControl } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
+import { OMBRE } from '../../theme/ombre';
 import { ApiClient, ApiException } from '../../api/apiClient';
 import { MODES_LIVRAISON, LIBELLES_ACTION } from '../../config/statuts';
 import { ouvrirLien } from '../../config/liens';
@@ -13,6 +14,7 @@ import BadgeStatut from './BadgeStatut';
 import LigneArticle from './LigneArticle';
 import SuiviStatut from './SuiviStatut';
 import { dateHeure } from './format';
+import { useEspaceBarre } from '../../theme/barre';
 
 function Bloc({ titre, children }) {
   return (
@@ -27,6 +29,7 @@ function Bloc({ titre, children }) {
 // suivi par étapes, articles, réception, paiement, contact, et actions de traitement côté boutique.
 // `onMaj` : appelé après un changement de statut (pour actualiser la liste) ; `onContacter(boutique)` : écrire à la boutique.
 export default function DetailCommande({ orderId, cote, onRetour, onMaj, onContacter }) {
+  const espaceBarre = useEspaceBarre();
   const [commande, setCommande] = useState(null);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState(null);
@@ -95,7 +98,7 @@ export default function DetailCommande({ orderId, cote, onRetour, onMaj, onConta
   return (
     <ScrollView
       style={styles.page}
-      contentContainerStyle={{ paddingBottom: 40 }}
+      contentContainerStyle={{ paddingBottom: espaceBarre }}
       refreshControl={<RefreshControl refreshing={false} onRefresh={charger} tintColor={COLORS.or} />}
     >
       <View style={styles.contenu}>
@@ -220,7 +223,7 @@ const styles = StyleSheet.create({
   boutonTexte: { fontWeight: '800', fontSize: 14.5, color: COLORS.noir },
   boutonAnnuler: { borderWidth: 1.5, borderColor: COLORS.rouge, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
   boutonAnnulerTexte: { fontWeight: '700', color: COLORS.rouge, fontSize: 14 },
-  bloc: { backgroundColor: COLORS.blanc, borderRadius: 14, padding: 16, marginTop: 14, borderWidth: 1, borderColor: '#EFECE4' },
+  bloc: { ...OMBRE, backgroundColor: COLORS.blanc, borderRadius: 14, padding: 16, marginTop: 14, borderWidth: 1, borderColor: '#EFECE4' },
   titreBloc: { fontSize: 14.5, fontWeight: '900', color: COLORS.noir, marginBottom: 12 },
   totalLigne: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 },
   totalLibelle: { fontSize: 13.5, color: COLORS.gris, fontWeight: '600' },

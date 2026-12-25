@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Platform, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
+import { POLICE } from '../../theme/polices';
 
 // Rangée de cartes qui défile horizontalement, avec un titre. Sur ordinateur, des flèches font défiler (en plus du trackpad).
 export default function RangeeHorizontale({ titre, sousTitre, children }) {
@@ -48,11 +49,11 @@ export default function RangeeHorizontale({ titre, sousTitre, children }) {
 }
 
 const styles = StyleSheet.create({
-  bloc: { marginTop: 22 },
+  bloc: { marginTop: 20 },
   entete: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
-  titre: { fontSize: 17, fontWeight: '900', color: COLORS.noir },
+  titre: { fontSize: 22, fontFamily: POLICE, color: COLORS.marine },
   sousTitre: { fontSize: 12.5, color: COLORS.gris, marginTop: 2 },
   fleches: { flexDirection: 'row', gap: 8 },
   fleche: { width: 32, height: 32, borderRadius: 16, backgroundColor: COLORS.blanc, borderWidth: 1, borderColor: '#E6E2D8', alignItems: 'center', justifyContent: 'center' },
-  contenu: { gap: 12, paddingBottom: 4 },
+  contenu: { gap: 12, paddingTop: 4, paddingBottom: 20, paddingHorizontal: 4 },
 });

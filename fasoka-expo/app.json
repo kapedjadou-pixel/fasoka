@@ -7,24 +7,54 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "splash": {
+      "image": "./assets/logo.png",
+      "resizeMode": "contain",
       "backgroundColor": "#0A0A0A"
     },
     "android": {
       "package": "com.fasoka.app",
       "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#0A0A0A"
-      }
+      },
+      "versionCode": 1,
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
-       },
+    },
     "plugins": [
-     ["expo-av", { "microphonePermission": "FASOKA a besoin du micro pour enregistrer vos messages vocaux." }]
-   ],
+      [
+        "expo-av",
+        {
+          "microphonePermission": "FASOKA a besoin du micro pour enregistrer vos messages vocaux."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "FASOKA a besoin d'accéder à vos photos pour les envoyer.",
+          "cameraPermission": "FASOKA a besoin de l'appareil photo pour prendre des photos."
+        }
+      ]
+    ],
     "extra": {
       "eas": {
-        "projectId": "REMPLACE_MOI_APRES_EAS_INIT"
+        "projectId": "a5d75f09-20f1-45fd-8e00-c50833f29c08"
       }
-    }
+    },
+    "owner": "joseph90",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/a5d75f09-20f1-45fd-8e00-c50833f29c08"
+    },
+    "ios": {}
   }
 }

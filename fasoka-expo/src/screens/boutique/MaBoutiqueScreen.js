@@ -1,13 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, TextInput, ScrollView, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import Avatar from '../../components/messagerie/Avatar';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
+import { OMBRE } from '../../theme/ombre';
 import { ApiClient, ApiException } from '../../api/apiClient';
 import { useSpace } from '../../context/SpaceContext';
 import { CATEGORIES_SUGGEREES } from '../../config/categories';
+import { useEspaceBarre } from '../../theme/barre';
 
 // « Gérer la boutique » : nom, description, catégorie, ville et adresse. Ouvert depuis le tableau de bord.
 export default function MaBoutiqueScreen({ onRetour }) {
+  const espaceBarre = useEspaceBarre();
   const { maBoutique, setMaBoutique } = useSpace();
   const [chargement, setChargement] = useState(true);
   const [nom, setNom] = useState('');
@@ -38,6 +43,30 @@ export default function MaBoutiqueScreen({ onRetour }) {
     return () => { annule = true; };
   }, [maBoutique.id]);
 
+  const [envoiPhoto, setEnvoiPhoto] = useState(false);
+
+  async function changerPhoto() {
+    setMessage(null);
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        return setMessage({ type: 'erreur', texte: "Autorise l'accès aux photos pour choisir une image." });
+      }
+      const resultat = await ImagePicker.launchImageLibraryAsync({ quality: 0.8, allowsEditing: true, aspect: [1, 1] });
+      if (resultat.canceled) return;
+
+      setEnvoiPhoto(true);
+      const maj = await ApiClient.uploadImage(`/shops/${maBoutique.id}/logo`, resultat.assets[0]);
+      setBoutique(maj);
+      setMaBoutique({ ...maBoutique, logo_url: maj.logo_url });
+      setMessage({ type: 'succes', texte: 'Photo de la boutique mise à jour.' });
+    } catch (e) {
+      setMessage({ type: 'erreur', texte: e instanceof ApiException ? e.message : "Impossible d'envoyer la photo." });
+    } finally {
+      setEnvoiPhoto(false);
+    }
+  }
+
   async function enregistrer() {
     setMessage(null);
     if (!nom.trim()) return setMessage({ type: 'erreur', texte: 'Le nom de la boutique est obligatoire.' });
@@ -65,7 +94,7 @@ export default function MaBoutiqueScreen({ onRetour }) {
   const categories = categorie && !CATEGORIES_SUGGEREES.includes(categorie) ? [categorie, ...CATEGORIES_SUGGEREES] : CATEGORIES_SUGGEREES;
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: COLORS.creme }} contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+    <ScrollView style={{ flex: 1, backgroundColor: COLORS.creme }} contentContainerStyle={[styles.page, { paddingBottom: espaceBarre }]} keyboardShouldPersistTaps="handled">
       <TouchableOpacity onPress={onRetour} style={styles.retour} accessibilityRole="button" accessibilityLabel="Retour au tableau de bord">
         <Ionicons name="chevron-back" size={20} color={COLORS.noir} />
         <Text style={styles.retourTexte}>Tableau de bord</Text>
@@ -100,6 +129,15 @@ export default function MaBoutiqueScreen({ onRetour }) {
               </View>
             </View>
           ) : null}
+
+          <TouchableOpacity style={styles.photo} onPress={changerPhoto} disabled={envoiPhoto} accessibilityRole="button">
+            <Avatar uri={boutique?.logo_url} nom={nom} taille={96} />
+            {envoiPhoto ? (
+              <ActivityIndicator style={{ marginTop: 8 }} color={COLORS.marine} />
+            ) : (
+              <Text style={styles.photoTexte}>{boutique?.logo_url ? 'Changer la photo' : 'Ajouter une photo'}</Text>
+            )}
+          </TouchableOpacity>
 
           <Text style={styles.etiquette}>Nom de la boutique *</Text>
           <TextInput style={styles.champ} value={nom} onChangeText={setNom} maxLength={150} placeholder="Nom de votre boutique" placeholderTextColor={COLORS.gris} />
@@ -149,10 +187,12 @@ const styles = StyleSheet.create({
   message: { flexDirection: 'row', alignItems: 'center', borderRadius: 10, padding: 12, marginBottom: 12 },
   messageErreur: { backgroundColor: '#FDECEA' },
   messageSucces: { backgroundColor: '#E8F5E9' },
-  infos: { backgroundColor: COLORS.blanc, borderRadius: 12, paddingHorizontal: 14, marginBottom: 6 },
+  infos: { ...OMBRE, backgroundColor: COLORS.blanc, borderRadius: 12, paddingHorizontal: 14, marginBottom: 6 },
   infoLigne: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: '#F3F0E9' },
   infoLibelle: { fontSize: 13.5, color: COLORS.gris },
   infoValeur: { fontSize: 13.5, fontWeight: '700', color: COLORS.noir },
+  photo: { alignSelf: 'center', alignItems: 'center', marginTop: 12 },
+  photoTexte: { fontSize: 13.5, fontWeight: '800', color: COLORS.marine, marginTop: 8 },
   etiquette: { fontSize: 12.5, fontWeight: '700', color: COLORS.noir, marginTop: 14, marginBottom: 6 },
   champ: { backgroundColor: COLORS.blanc, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, fontSize: 14.5, color: COLORS.noir },
   puces: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },

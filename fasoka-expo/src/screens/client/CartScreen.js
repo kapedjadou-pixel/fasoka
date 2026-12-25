@@ -5,12 +5,14 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { COLORS } from '../../theme/colors';
+import { OMBRE } from '../../theme/ombre';
 import { ApiClient, ApiException } from '../../api/apiClient';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import ModaleConfirmation from '../../components/ModaleConfirmation';
 import { fcfa, pluriel } from '../../components/dashboard/format';
 import { numeroCommande } from '../../components/commandes/format';
+import { useEspaceBarre } from '../../theme/barre';
 
 const MODES = [
   { cle: 'retrait', titre: 'Retrait en boutique', detail: 'Gratuit · vous récupérez la commande chez le vendeur', icone: 'storefront-outline' },
@@ -21,6 +23,7 @@ const MODES = [
 // Une commande concerne une seule boutique. Le seul paiement proposé est « à la réception » (espèces) : le paiement
 // mobile n'est pas encore disponible.
 export default function CartScreen({ navigation }) {
+  const espaceBarre = useEspaceBarre();
   const { items, shopId, changerQuantite, supprimer, vider, total, nombreArticles } = useCart();
   const { user } = useAuth();
   const { width } = useWindowDimensions();
@@ -73,7 +76,7 @@ export default function CartScreen({ navigation }) {
   // ----- Commande envoyée -----
   if (confirmation) {
     return (
-      <ScrollView style={styles.page} contentContainerStyle={styles.centrage}>
+      <ScrollView style={styles.page} contentContainerStyle={[styles.centrage, { paddingBottom: espaceBarre }]}>
         <View style={styles.succes}>
           <View style={styles.succesRond}><Ionicons name="checkmark" size={38} color={COLORS.blanc} /></View>
           <Text style={styles.succesTitre}>Commande envoyée !</Text>
@@ -259,7 +262,7 @@ export default function CartScreen({ navigation }) {
   );
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+    <ScrollView style={styles.page} contentContainerStyle={{ paddingBottom: espaceBarre }} keyboardShouldPersistTaps="handled">
       <View style={styles.contenu}>
         <Text style={styles.titrePage}>Mon panier</Text>
         {large ? (
@@ -290,7 +293,7 @@ const styles = StyleSheet.create({
   centrage: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   contenu: { width: '100%', maxWidth: 1000, alignSelf: 'center', padding: 16 },
   titrePage: { fontSize: 22, fontWeight: '900', color: COLORS.noir, marginBottom: 12 },
-  carte: { backgroundColor: COLORS.blanc, borderRadius: 14, padding: 16, marginBottom: 14, borderWidth: 1, borderColor: '#EFECE4' },
+  carte: { ...OMBRE, backgroundColor: COLORS.blanc, borderRadius: 14, padding: 16, marginBottom: 14, borderWidth: 1, borderColor: '#EFECE4' },
   carteEntete: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
   carteTitre: { fontSize: 15.5, fontWeight: '900', color: COLORS.noir },
   carteSous: { fontSize: 12.5, color: COLORS.gris, marginTop: 2 },
@@ -332,7 +335,7 @@ const styles = StyleSheet.create({
   videTitre: { fontSize: 18, fontWeight: '800', color: COLORS.noir, marginTop: 14 },
   videTexte: { fontSize: 13.5, color: COLORS.gris, textAlign: 'center', marginTop: 6, maxWidth: 300, lineHeight: 19 },
 
-  succes: { width: '100%', maxWidth: 460, backgroundColor: COLORS.blanc, borderRadius: 18, padding: 24, borderWidth: 1, borderColor: '#EFECE4' },
+  succes: { ...OMBRE, width: '100%', maxWidth: 460, backgroundColor: COLORS.blanc, borderRadius: 18, padding: 24, borderWidth: 1, borderColor: '#EFECE4' },
   succesRond: { width: 68, height: 68, borderRadius: 34, backgroundColor: '#15803D', alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
   succesTitre: { fontSize: 22, fontWeight: '900', color: COLORS.noir, textAlign: 'center', marginTop: 14 },
   succesTexte: { fontSize: 14, color: COLORS.noir, textAlign: 'center', lineHeight: 21, marginTop: 8, marginBottom: 16 },

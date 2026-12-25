@@ -3,6 +3,7 @@ import { View, Text, Image, TouchableOpacity, ActivityIndicator, ScrollView, Sty
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS } from '../../theme/colors';
+import { OMBRE } from '../../theme/ombre';
 import { useAuth } from '../../context/AuthContext';
 import { ApiException } from '../../api/apiClient';
 import CaseConditions from '../../components/auth/CaseConditions';
@@ -88,7 +89,7 @@ export default function ConditionsScreen() {
 
 const styles = StyleSheet.create({
   page: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 20 },
-  carte: {
+  carte: { ...OMBRE,
     width: '100%',
     maxWidth: 440,
     alignSelf: 'center',

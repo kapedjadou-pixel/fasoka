@@ -5,6 +5,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS } from '../theme/colors';
+import { OMBRE } from '../theme/ombre';
 import { ApiClient } from '../api/apiClient';
 import { useAjoutPanier } from '../context/CartContext';
 import { useFavoris } from '../context/FavorisContext';
@@ -354,7 +355,7 @@ const styles = StyleSheet.create({
   vignette: { width: 56, height: 56, borderRadius: 8, marginRight: 8, borderWidth: 2, borderColor: 'transparent', backgroundColor: COLORS.creme },
   vignetteActive: { borderColor: COLORS.or },
 
-  bloc: { backgroundColor: COLORS.blanc, borderRadius: 14, padding: 16, marginHorizontal: 12, marginTop: 12 },
+  bloc: { ...OMBRE, backgroundColor: COLORS.blanc, borderRadius: 14, padding: 16, marginHorizontal: 12, marginTop: 12 },
   etiquettes: { flexDirection: 'row', gap: 8, marginBottom: 6 },
   etiquetteNouveau: { backgroundColor: COLORS.rouge, color: COLORS.blanc, fontSize: 11, fontWeight: '800', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden' },
   etiquetteCategorie: { backgroundColor: '#FFF6DB', color: COLORS.orFonce, fontSize: 11.5, fontWeight: '700', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden' },

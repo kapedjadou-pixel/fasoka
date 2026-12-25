@@ -5,10 +5,12 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
+import { OMBRE } from '../../theme/ombre';
 import { ApiClient, ApiException } from '../../api/apiClient';
 import { useSpace } from '../../context/SpaceContext';
 import { CATEGORIES_SUGGEREES } from '../../config/categories';
 import ModaleConfirmation from '../../components/ModaleConfirmation';
+import { useEspaceBarre } from '../../theme/barre';
 
 const MAX_PHOTOS = 8;
 const LONGUEUR_DESCRIPTION = 5000;
@@ -18,6 +20,7 @@ const LONGUEUR_DESCRIPTION = 5000;
 // En modification, les photos sont enregistrées tout de suite ; les informations le sont avec « Enregistrer ».
 // En création, les photos sont envoyées une fois le produit créé.
 export default function ProductEditScreen({ navigation, route }) {
+  const espaceBarre = useEspaceBarre();
   const { maBoutique } = useSpace();
   const productId = route.params && route.params.productId;
   const avertissement = route.params && route.params.avertissement;
@@ -260,7 +263,7 @@ export default function ProductEditScreen({ navigation, route }) {
   const urlPhoto = (p) => p.image_url || p.uri;
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: COLORS.creme }} contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+    <ScrollView style={{ flex: 1, backgroundColor: COLORS.creme }} contentContainerStyle={[styles.page, { paddingBottom: espaceBarre }]} keyboardShouldPersistTaps="handled">
       {message ? (
         <TouchableOpacity onPress={() => setMessage(null)} style={styles.message} accessibilityLiveRegion="polite">
           <Ionicons name="information-circle" size={18} color={COLORS.rouge} style={{ marginRight: 8 }} />
@@ -440,7 +443,7 @@ const styles = StyleSheet.create({
   boutonSupprimerTexte: { color: COLORS.rouge, fontWeight: '700', marginLeft: 8, fontSize: 14.5 },
 
   fondMenu: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center', padding: 24 },
-  menu: { width: '100%', maxWidth: 360, backgroundColor: COLORS.blanc, borderRadius: 16, overflow: 'hidden' },
+  menu: { ...OMBRE, width: '100%', maxWidth: 360, backgroundColor: COLORS.blanc, borderRadius: 16, overflow: 'hidden' },
   menuImage: { width: '100%', height: 200, backgroundColor: COLORS.creme },
   menuLigne: { flexDirection: 'row', alignItems: 'center', paddingVertical: 15, paddingHorizontal: 18, borderTopWidth: 1, borderTopColor: '#F0EDE6' },
   menuTexte: { fontSize: 14.5, color: COLORS.noir, marginLeft: 12, fontWeight: '600' },

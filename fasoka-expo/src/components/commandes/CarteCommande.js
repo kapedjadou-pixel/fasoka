@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, Image, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
+import { OMBRE } from '../../theme/ombre';
 import { MODES_LIVRAISON } from '../../config/statuts';
 import { fcfa, pluriel } from '../dashboard/format';
 import BadgeStatut from './BadgeStatut';
@@ -58,7 +59,7 @@ export default function CarteCommande({ commande, titre, sousTitre, nouveau, eti
 }
 
 const styles = StyleSheet.create({
-  carte: { backgroundColor: COLORS.blanc, borderRadius: 14, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: '#EFECE4' },
+  carte: { ...OMBRE, backgroundColor: COLORS.blanc, borderRadius: 14, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: '#EFECE4' },
   carteNouvelle: { borderColor: COLORS.or, borderWidth: 2 },
   entete: { flexDirection: 'row', alignItems: 'flex-start' },
   titre: { fontSize: 15.5, fontWeight: '800', color: COLORS.noir },

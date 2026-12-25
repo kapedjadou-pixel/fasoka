@@ -7,10 +7,12 @@ import useActualisation from '../../hooks/useActualisation';
 import { useMessagerie } from '../../context/MessagerieContext';
 import Avatar from './Avatar';
 import { apercuMessage, horodatageListe } from './formatage';
+import { useEspaceBarre } from '../../theme/barre';
 
 // Liste des discussions. `cote` : 'client' (mes discussions avec des boutiques) ou 'boutique' (discussions avec
 // les clients de la boutique `shopId`). `actif` : vrai quand l'écran est affiché (l'actualisation s'arrête sinon).
 export default function ListeConversations({ cote, shopId, onOuvrir, actif = true }) {
+  const espaceBarre = useEspaceBarre();
   const [conversations, setConversations] = useState(null); // null = premier chargement en cours
   const [erreur, setErreur] = useState(null);
   const { rafraichirNonLus } = useMessagerie();
@@ -90,7 +92,7 @@ export default function ListeConversations({ cote, shopId, onOuvrir, actif = tru
       data={conversations}
       keyExtractor={(item) => item.id}
       renderItem={ligne}
-      contentContainerStyle={conversations.length === 0 ? { flexGrow: 1 } : { paddingBottom: 16 }}
+      contentContainerStyle={conversations.length === 0 ? { flexGrow: 1, paddingBottom: espaceBarre } : { paddingBottom: espaceBarre }}
       ListHeaderComponent={
         erreur ? (
           <View style={styles.bandeauErreur}>

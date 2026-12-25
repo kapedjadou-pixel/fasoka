@@ -1,6 +1,7 @@
 import React from 'react';
 import { Modal, View, Text, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
 import { COLORS } from '../theme/colors';
+import { OMBRE } from '../theme/ombre';
 
 // Fenêtre de confirmation qui fonctionne partout (téléphone et site web : Alert.alert n'affiche rien sur le web).
 export default function ModaleConfirmation({
@@ -37,7 +38,7 @@ export default function ModaleConfirmation({
 
 const styles = StyleSheet.create({
   fond: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center', padding: 24 },
-  boite: { width: '100%', maxWidth: 400, backgroundColor: COLORS.blanc, borderRadius: 16, padding: 20 },
+  boite: { ...OMBRE, width: '100%', maxWidth: 400, backgroundColor: COLORS.blanc, borderRadius: 16, padding: 20 },
   titre: { fontSize: 17, fontWeight: '800', color: COLORS.noir },
   message: { fontSize: 14, lineHeight: 20, color: COLORS.noir, marginTop: 8 },
   boutons: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 20, gap: 10 },

@@ -6,8 +6,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
 import { useAuth } from '../../context/AuthContext';
 import { ApiClient, ApiException } from '../../api/apiClient';
+import { useEspaceBarre } from '../../theme/barre';
 
 export default function EditProfileScreen({ onRetour }) {
+  const espaceBarre = useEspaceBarre();
   const { user, mettreAJourUtilisateur } = useAuth();
   const [prenom, setPrenom] = useState(user && user.prenom ? user.prenom : '');
   const [nom, setNom] = useState(user && user.nom ? user.nom : '');
@@ -42,7 +44,7 @@ export default function EditProfileScreen({ onRetour }) {
   return (
     <ScrollView
       style={{ backgroundColor: COLORS.creme }}
-      contentContainerStyle={styles.container}
+      contentContainerStyle={[styles.container, { paddingBottom: espaceBarre }]}
       keyboardShouldPersistTaps="handled"
     >
       <TouchableOpacity onPress={onRetour} style={styles.retour}>

@@ -3,6 +3,7 @@ import { View, ActivityIndicator } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
+import { useFonts, LeagueSpartan_700Bold, LeagueSpartan_800ExtraBold } from '@expo-google-fonts/league-spartan';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from './src/context/AuthContext';
@@ -83,6 +84,10 @@ function RacineApp() {
 }
 
 export default function App() {
+  // Police des titres (en cas d'échec de chargement, la police du téléphone est utilisée)
+  const [policesPretes, erreurPolices] = useFonts({ LeagueSpartan_700Bold, LeagueSpartan_800ExtraBold });
+  if (!policesPretes && !erreurPolices) return null;
+
   return (
     <SafeAreaProvider>
       <AuthProvider>
