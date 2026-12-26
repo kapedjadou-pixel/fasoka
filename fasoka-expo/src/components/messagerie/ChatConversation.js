@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, TextInput, FlatList, TouchableOpacity, ActivityIndicator,
-  KeyboardAvoidingView, Platform, StyleSheet,
+  KeyboardAvoidingView, Platform, StyleSheet, Alert
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -16,6 +16,8 @@ import Avatar from './Avatar';
 import BulleMessage from './BulleMessage';
 import VisionneusePhoto from './VisionneusePhoto';
 import { libelleJour, jourDe, libelleVu, dureeLisible } from './formatage';
+import MenuActions from '../MenuActions';
+import ProfilInterlocuteur from './ProfilInterlocuteur';
 
 const LONGUEUR_MAX = 2000;
 const TAILLE_MAX_FICHIER = 10 * 1024 * 1024; // 10 Mo, comme sur le serveur
@@ -117,6 +119,7 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
       const donnees = await ApiClient.get(`${chemin}/messages`, { cote });
       setMessages((prec) => fusionner(prec, donnees.messages));
       setPlus(donnees.il_y_en_a_plus);
+      marquerSupprimes(donnees.supprimes);
       appliquerEtatAutreCote(donnees);
       setErreur(null);
       rafraichirNonLus();
@@ -140,6 +143,7 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
         setMessages((prec) => fusionner(prec, donnees.messages));
         if (donnees.messages.some((m) => !m.est_moi)) rafraichirNonLus();
       }
+      marquerSupprimes(donnees.supprimes);
       appliquerEtatAutreCote(donnees);
       setErreur(null);
     } catch (e) {
@@ -336,6 +340,28 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
     return resultat;
   }, [messages]);
 
+  const [messageChoisi, setMessageChoisi] = useState(null);
+  const [profilOuvert, setProfilOuvert] = useState(false);
+
+  async function supprimerMessage(m, pourTous) {
+    try {
+      await ApiClient.post(`/gestion/conversations/${conversation.id}/messages/${m.id}/supprimer`, { cote, pour_tous: pourTous });
+      setMessages((prec) => (pourTous
+        ? prec.map((x) => (x.id === m.id ? { ...x, supprime: true, type: 'texte', contenu: 'Message supprimé', piece_jointe_url: null } : x))
+        : prec.filter((x) => x.id !== m.id)));
+    } catch (e) {
+      Alert.alert('Suppression impossible', e instanceof ApiException ? e.message : 'Vérifie ta connexion.');
+    }
+  }
+
+  // Messages supprimés pour tous par l'autre personne pendant que la discussion est ouverte
+  function marquerSupprimes(ids) {
+    if (!ids?.length) return;
+    const retires = new Set(ids);
+    setMessages((prec) => prec.map((x) => (retires.has(String(x.id)) && !x.supprime
+      ? { ...x, supprime: true, type: 'texte', contenu: 'Message supprimé', piece_jointe_url: null } : x)));
+  }
+
   function ligne({ item }) {
     if (item.type === 'jour') {
       return (
@@ -351,6 +377,7 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
         statut={m.est_moi ? statutDe(m, pointeurs) : null}
         onReessayer={reessayer}
         onOuvrirPhoto={setPhotoOuverte}
+        onAppuiLong={() => { if (!m.envoi && !m.echec) setMessageChoisi(m); }}
       />
     );
   }
@@ -377,6 +404,7 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
         >
           <Ionicons name="chevron-back" size={26} color={COLORS.noir} />
         </TouchableOpacity>
+        <TouchableOpacity style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }} onPress={() => setProfilOuvert(true)} accessibilityRole="button" accessibilityLabel={`Voir le profil de ${conversation.titre}`}>
         <Avatar uri={conversation.avatar} nom={conversation.titre} taille={38} />
         <View style={styles.enteteTextes}>
           <Text numberOfLines={1} style={styles.enteteTitre}>{conversation.titre}</Text>
@@ -386,7 +414,19 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
             </Text>
           ) : null}
         </View>
+        </TouchableOpacity>
       </View>
+
+      <MenuActions
+        visible={Boolean(messageChoisi)}
+        titre="Supprimer ce message ?"
+        actions={[
+          ...(messageChoisi?.est_moi && !messageChoisi.supprime ? [{ libelle: 'Supprimer pour tous', danger: true, onPress: () => supprimerMessage(messageChoisi, true) }] : []),
+          { libelle: 'Supprimer pour moi', onPress: () => supprimerMessage(messageChoisi, false) },
+        ]}
+        onFermer={() => setMessageChoisi(null)}
+      />
+      {profilOuvert ? <ProfilInterlocuteur conversation={conversation} cote={cote} onFermer={() => setProfilOuvert(false)} /> : null}
 
       {erreur ? (
         <View style={styles.bandeauErreur}>

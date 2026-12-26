@@ -10,7 +10,7 @@ import { useCommandes } from '../context/CommandesContext';
 import { useMessagerie } from '../context/MessagerieContext';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { POLICE_FORTE } from '../theme/polices';
-import { useFavoris } from '../context/FavorisContext';
+import FenetreFavoris from '../components/FenetreFavoris';
 import ClocheNotifications from '../components/ClocheNotifications';
 import { useNotifications } from '../context/NotificationsContext';
 import SpaceSwitcher from '../components/SpaceSwitcher';
@@ -253,7 +253,6 @@ const styles = StyleSheet.create({
 
 // Icônes de l'en-tête : favoris, panier, notifications
 function ActionsEntete({ navigation }) {
-  const { nombre } = useFavoris();
   const { nombreArticles } = useCart();
 
   const bouton = (libelle, icone, couleur, compte, action) => (
@@ -267,8 +266,7 @@ function ActionsEntete({ navigation }) {
 
   return (
     <View style={entete.rangee}>
-      {bouton('Mes favoris', nombre > 0 ? 'heart' : 'heart-plus-outline', nombre > 0 ? COLORS.rouge : COLORS.noirClair, nombre,
-        () => navigation.navigate('Accueil', { favoris: Date.now() }))}
+      <FenetreFavoris />
       {bouton('Panier', 'cart', '#4F5BD5', nombreArticles, () => navigation.navigate('Panier'))}
       <ClocheNotifications />
     </View>

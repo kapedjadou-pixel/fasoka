@@ -82,6 +82,11 @@ export default function ClientHomeScreen({ navigation, route }) {
     if (cleFavoris) setVue({ type: 'favoris' });
   }, [cleFavoris]);
 
+  // Produit choisi dans la fenêtre des favoris
+  useEffect(() => {
+    if (route?.params?.produit) setVue({ type: 'produit', produit: route.params.produit });
+  }, [route?.params?.produit && route.params.cle]);
+
   // ----- Chargement -----
   const charger = useCallback(async (options = {}) => {
     const texte = options.texte !== undefined ? options.texte : termeRef.current;

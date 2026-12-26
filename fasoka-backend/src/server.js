@@ -82,6 +82,7 @@ app.use('/api/products', productRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/account', accountRoutes);
 app.use('/api/messagerie', messagerieRoutes);
+app.use('/api/gestion', require('./routes/gestionRoutes'));
 app.use('/api/notifications', require('./routes/notificationRoutes'));
 
 app.get('/api/health', (req, res) => {

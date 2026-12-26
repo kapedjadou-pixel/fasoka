@@ -20,7 +20,7 @@ function iconeDocument(mime, nom) {
 
 // Une bulle de discussion : texte, photo, message vocal ou document. `statut` : coches de mes messages
 // ('attente' | 'echec' | 'envoye' | 'recu' | 'lu'), absent pour les messages reçus.
-export default function BulleMessage({ m, statut, onReessayer, onOuvrirPhoto }) {
+export default function BulleMessage({ m, statut, onReessayer, onOuvrirPhoto, onAppuiLong }) {
   const urlPhoto = m.piece_jointe_url || m.uriLocale;
   const ratio = m.largeur && m.hauteur ? Math.min(1.8, Math.max(0.6, m.largeur / m.hauteur)) : 1;
   const sourceAudio = m.piece_jointe_url || m.uriLocale;
@@ -29,8 +29,8 @@ export default function BulleMessage({ m, statut, onReessayer, onOuvrirPhoto }) 
     <View style={[styles.ligneMessage, m.est_moi ? styles.alignDroite : styles.alignGauche]}>
       <TouchableOpacity
         activeOpacity={m.echec ? 0.7 : 1}
-        disabled={!m.echec}
-        onPress={() => onReessayer(m)}
+        onPress={() => m.echec && onReessayer(m)}
+        onLongPress={onAppuiLong}
         style={[
           styles.bulle,
           m.est_moi ? styles.bulleMoi : styles.bulleAutre,
@@ -42,6 +42,7 @@ export default function BulleMessage({ m, statut, onReessayer, onOuvrirPhoto }) 
         {m.type === 'image' && urlPhoto ? (
           <TouchableOpacity
             activeOpacity={0.9}
+            onLongPress={onAppuiLong}
             onPress={() => onOuvrirPhoto({ uri: miniature(urlPhoto, 1400), original: m.piece_jointe_url })}
             accessibilityRole="imagebutton"
             accessibilityLabel="Ouvrir la photo"
@@ -59,6 +60,7 @@ export default function BulleMessage({ m, statut, onReessayer, onOuvrirPhoto }) 
         {m.type === 'document' ? (
           <TouchableOpacity
             disabled={!m.piece_jointe_url}
+            onLongPress={onAppuiLong}
             onPress={() => ouvrirLien(m.piece_jointe_url)}
             style={styles.document}
             accessibilityRole="link"

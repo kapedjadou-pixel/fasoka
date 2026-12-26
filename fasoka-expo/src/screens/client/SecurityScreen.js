@@ -8,6 +8,7 @@ import { OMBRE } from '../../theme/ombre';
 import { useAuth } from '../../context/AuthContext';
 import { ApiClient, ApiException } from '../../api/apiClient';
 import { useEspaceBarre } from '../../theme/barre';
+import SuppressionCompte from '../../components/SuppressionCompte';
 
 const DELAI_RENVOI = 60; // secondes avant de pouvoir redemander un code
 const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -266,6 +267,7 @@ export default function SecurityScreen({ onRetour }) {
           </TouchableOpacity>
         </View>
       )}
+      <SuppressionCompte />
     </ScrollView>
   );
 }

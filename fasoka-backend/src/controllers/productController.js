@@ -406,6 +406,7 @@ async function stockAlerts(req, res, next) {
 async function deleteProduct(req, res, next) {
   try {
     await db.query(`UPDATE products SET actif = FALSE WHERE id = $1`, [req.params.productId]);
+    await db.query(`DELETE FROM favorites WHERE product_id = $1`, [req.params.productId]);
     res.json({ message: 'Produit désactivé.' });
   } catch (err) {
     next(err);

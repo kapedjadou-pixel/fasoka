@@ -62,7 +62,7 @@ async function handle(response) {
 
   if (response.ok) return data;
 
-  if (data && data.error) throw new ApiException(data.error);
+  if (data && data.error) throw Object.assign(new ApiException(data.error), { statusCode: response.status });
   if (response.status === 502 || response.status === 503 || response.status === 504) {
     throw new ApiException(MESSAGE_SERVEUR_INDISPONIBLE);
   }

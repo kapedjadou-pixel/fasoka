@@ -1,6 +1,7 @@
 const bcrypt = require('bcrypt');
 const crypto = require('crypto');
 const db = require('../config/database');
+const { reactiver } = require('../services/comptes');
 const { generateToken } = require('../utils/jwt');
 const { envoyerEmail, emailConfigure } = require('../services/emailService');
 
@@ -229,6 +230,7 @@ async function login(req, res, next) {
       return res.status(401).json({ error: 'Identifiants incorrects.' });
     }
 
+    await reactiver(user.id);
     const token = generateToken(user.id);
     delete user.mot_de_passe_hash;
     res.json({ user, token });

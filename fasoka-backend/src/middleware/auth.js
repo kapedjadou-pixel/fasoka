@@ -1,3 +1,4 @@
+const { estSupprime } = require('../services/comptes');
 const db = require('../config/database');
 const { verifyToken } = require('../utils/jwt');
 
@@ -17,7 +18,11 @@ function requireAuth(req, res, next) {
   try {
     const decoded = verifyToken(token);
     req.userId = decoded.userId;
-    next();
+    // Un compte supprimé ne peut plus rien faire, même avec un ancien jeton
+    estSupprime(req.userId).then(
+      (supprime) => (supprime ? res.status(401).json({ error: 'Ce compte a été supprimé.' }) : next()),
+      next
+    );
   } catch (err) {
     return res.status(401).json({ error: 'Token invalide ou expiré.' });
   }

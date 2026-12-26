@@ -1,0 +1,132 @@
+const express = require('express');
+const bcrypt = require('bcrypt');
+const crypto = require('crypto');
+const db = require('../config/database');
+const { requireAuth } = require('../middleware/auth');
+const { chargerConversation, estAutorise } = require('../controllers/messagerieController');
+const { envoyerEmail, emailConfigure } = require('../services/emailService');
+const { preparer } = require('../services/comptes');
+
+const router = express.Router();
+const route = (fn) => async (req, res, next) => {
+  try { await preparer(); await fn(req, res); } catch (e) { next(e); }
+};
+const refus = (res, code, error) => res.status(code).json({ error });
+
+async function conversationDe(req) {
+  const cote = req.body.cote || req.query.cote;
+  if (!['client', 'boutique'].includes(cote)) return null;
+  const c = await chargerConversation(req.params.id, req.userId);
+  return c && estAutorise(c, cote) ? { c, cote } : null;
+}
+
+// ---- Messagerie
+router.post('/conversations/:id/masquer', requireAuth, route(async (req, res) => {
+  const x = await conversationDe(req);
+  if (!x) return refus(res, 404, 'Conversation introuvable.');
+  await db.query(
+    `UPDATE conversations SET ${x.cote}_masque = COALESCE((SELECT MAX(id) FROM messages WHERE conversation_id = $1), 0),
+     ${x.cote}_dernier_lu = COALESCE((SELECT MAX(id) FROM messages WHERE conversation_id = $1), 0) WHERE id = $1`,
+    [x.c.id]
+  );
+  res.json({ ok: true });
+}));
+
+router.post('/conversations/:id/messages/:messageId/supprimer', requireAuth, route(async (req, res) => {
+  const x = await conversationDe(req);
+  if (!x || !/^\d+$/.test(req.params.messageId)) return refus(res, 404, 'Message introuvable.');
+  const valeurs = [req.params.messageId, x.c.id];
+  if (!req.body.pour_tous) {
+    await db.query(`UPDATE messages SET masque_${x.cote} = TRUE WHERE id = $1 AND conversation_id = $2`, valeurs);
+    return res.json({ ok: true });
+  }
+  const maj = await db.query(
+    `UPDATE messages SET supprime = TRUE, type = 'texte', contenu = 'Message supprimé', piece_jointe_url = NULL, nom_fichier = NULL
+     WHERE id = $1 AND conversation_id = $2 AND expediteur = $3`,
+    [...valeurs, x.cote]
+  );
+  if (!maj.rowCount) return refus(res, 403, 'Seul l’expéditeur peut supprimer ce message pour tous.');
+  await db.query(`DELETE FROM notifications WHERE type = 'message' AND NOT lu AND cible->>'id' = $1`, [x.c.id]).catch(() => {});
+  res.json({ ok: true });
+}));
+
+// Profil de l'interlocuteur (jamais de téléphone ni d'email)
+router.get('/conversations/:id/profil', requireAuth, route(async (req, res) => {
+  const x = await conversationDe(req);
+  if (!x) return refus(res, 404, 'Conversation introuvable.');
+  if (x.cote === 'client') return res.json({ shop_id: x.c.shop_id });
+  const u = await db.query(`SELECT prenom, nom, photo_profil_url, created_at FROM users WHERE id = $1`, [x.c.client_id]);
+  // La ville n'est lue que si la base la contient
+  const ville = await db.query(`SELECT to_jsonb(u)->>'ville' AS ville FROM users u WHERE id = $1`, [x.c.client_id]);
+  res.json({ ...u.rows[0], ville: ville.rows[0]?.ville || null });
+}));
+
+// ---- Compte
+async function identiteConfirmee(req) {
+  const { rows } = await db.query(`SELECT mot_de_passe_hash, code_confirmation, code_expire_le, code_tentatives FROM users WHERE id = $1`, [req.userId]);
+  const u = rows[0];
+  if (!u) return false;
+  const { mot_de_passe: mdp, code } = req.body;
+  if (mdp) return bcrypt.compare(String(mdp).slice(0, 72), u.mot_de_passe_hash);
+  if (!code || !u.code_confirmation || new Date(u.code_expire_le) < new Date() || u.code_tentatives >= 5) return false;
+  await db.query(`UPDATE users SET code_tentatives = COALESCE(code_tentatives, 0) + 1 WHERE id = $1`, [req.userId]);
+  return bcrypt.compare(String(code), u.code_confirmation);
+}
+
+router.post('/compte/code', requireAuth, route(async (req, res) => {
+  const { rows } = await db.query(`SELECT email, code_envoye_le FROM users WHERE id = $1`, [req.userId]);
+  if (!rows[0]?.email || !emailConfigure()) return refus(res, 503, 'Envoi de code impossible. Utilise ton mot de passe.');
+  if (rows[0].code_envoye_le && Date.now() - new Date(rows[0].code_envoye_le) < 60000) return refus(res, 429, 'Patiente une minute.');
+  const code = String(crypto.randomInt(100000, 1000000));
+  await db.query(
+    `UPDATE users SET code_confirmation = $2, code_expire_le = NOW() + INTERVAL '10 minutes', code_tentatives = 0, code_envoye_le = NOW() WHERE id = $1`,
+    [req.userId, await bcrypt.hash(code, 10)]
+  );
+  await envoyerEmail({ to: rows[0].email, subject: 'Code de confirmation FASOKA', text: `Ton code : ${code} (valable 10 minutes).`, html: `<p>Ton code : <b>${code}</b> (valable 10 minutes).</p>` });
+  res.json({ ok: true });
+}));
+
+const MES_BOUTIQUES = `SELECT id FROM shops WHERE owner_id = $1`;
+
+router.post('/compte/desactiver', requireAuth, route(async (req, res) => {
+  if (!(await identiteConfirmee(req))) return refus(res, 403, 'Mot de passe ou code incorrect.');
+  await db.query(`UPDATE users SET desactive_le = NOW() WHERE id = $1`, [req.userId]);
+  await db.query(`UPDATE products SET actif = FALSE, suspendu = TRUE WHERE actif AND shop_id IN (${MES_BOUTIQUES})`, [req.userId]);
+  await db.query(`DELETE FROM push_tokens WHERE user_id = $1`, [req.userId]).catch(() => {});
+  res.json({ ok: true });
+}));
+
+router.post('/compte/supprimer', requireAuth, route(async (req, res) => {
+  if (!(await identiteConfirmee(req))) return refus(res, 403, 'Mot de passe ou code incorrect.');
+  const enCours = await db.query(
+    `SELECT 1 FROM orders WHERE statut NOT IN ('livree', 'annulee') AND (client_id = $1 OR shop_id IN (${MES_BOUTIQUES})) LIMIT 1`,
+    [req.userId]
+  );
+  if (enCours.rowCount) return refus(res, 409, 'Une commande est encore en cours. Termine-la ou annule-la avant de supprimer ton compte.');
+
+  const secret = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10);
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(`UPDATE products SET actif = FALSE, suspendu = FALSE WHERE shop_id IN (${MES_BOUTIQUES})`, [req.userId]);
+    await client.query(`UPDATE shops SET nom_boutique = 'Boutique supprimée', description = NULL, logo_url = NULL WHERE owner_id = $1`, [req.userId]);
+    await client.query(`UPDATE orders SET adresse_livraison = NULL, note_client = NULL WHERE client_id = $1`, [req.userId]);
+    for (const table of ['favorites', 'shop_team_members']) await client.query(`DELETE FROM ${table} WHERE user_id = $1`, [req.userId]);
+    await client.query(
+      `UPDATE users SET nom = 'supprimé', prenom = 'Compte', email = 'supprime-' || id || '@compte.invalid', telephone = NULL, photo_profil_url = NULL,
+       google_id = NULL, code_confirmation = NULL, mot_de_passe_hash = $2, supprime_le = NOW() WHERE id = $1`,
+      [req.userId, secret]
+    );
+    await client.query('COMMIT');
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally {
+    client.release();
+  }
+  await db.query(`DELETE FROM push_tokens WHERE user_id = $1`, [req.userId]).catch(() => {});
+  await db.query(`DELETE FROM notifications WHERE user_id = $1`, [req.userId]).catch(() => {});
+  res.json({ ok: true });
+}));
+
+module.exports = router;

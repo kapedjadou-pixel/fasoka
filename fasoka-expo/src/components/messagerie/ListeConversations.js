@@ -8,6 +8,7 @@ import { useMessagerie } from '../../context/MessagerieContext';
 import Avatar from './Avatar';
 import { apercuMessage, horodatageListe } from './formatage';
 import { useEspaceBarre } from '../../theme/barre';
+import MenuActions from '../MenuActions';
 
 // Liste des discussions. `cote` : 'client' (mes discussions avec des boutiques) ou 'boutique' (discussions avec
 // les clients de la boutique `shopId`). `actif` : vrai quand l'écran est affiché (l'actualisation s'arrête sinon).
@@ -16,6 +17,17 @@ export default function ListeConversations({ cote, shopId, onOuvrir, actif = tru
   const [conversations, setConversations] = useState(null); // null = premier chargement en cours
   const [erreur, setErreur] = useState(null);
   const { rafraichirNonLus } = useMessagerie();
+  const [choisie, setChoisie] = useState(null); // discussion sélectionnée par appui long
+
+  async function supprimer(c) {
+    try {
+      await ApiClient.post(`/gestion/conversations/${c.id}/masquer`, { cote });
+      setConversations((l) => l.filter((x) => x.id !== c.id));
+      rafraichirNonLus();
+    } catch (e) {
+      setErreur(e instanceof ApiException ? e.message : 'Suppression impossible.');
+    }
+  }
 
   const charger = useCallback(async () => {
     try {
@@ -55,7 +67,8 @@ export default function ListeConversations({ cote, shopId, onOuvrir, actif = tru
     const nonLus = item.non_lus || 0;
     return (
       <TouchableOpacity
-        style={styles.ligne}
+        style={[styles.ligne, choisie?.id === item.id && { backgroundColor: 'rgba(255,184,0,0.2)' }]}
+        onLongPress={() => setChoisie(item)}
         onPress={() => onOuvrir({ id: item.id, shop_id: item.shop_id, titre: item.titre, avatar: item.avatar })}
         accessibilityRole="button"
         accessibilityLabel={`Discussion avec ${item.titre}${nonLus > 0 ? ', ' + nonLus + ' message(s) non lu(s)' : ''}`}
@@ -88,6 +101,7 @@ export default function ListeConversations({ cote, shopId, onOuvrir, actif = tru
   }
 
   return (
+    <View style={{ flex: 1 }}>
     <FlatList
       data={conversations}
       keyExtractor={(item) => item.id}
@@ -114,6 +128,13 @@ export default function ListeConversations({ cote, shopId, onOuvrir, actif = tru
         </View>
       }
     />
+      <MenuActions
+        visible={Boolean(choisie)}
+        titre={`Supprimer la discussion avec ${choisie?.titre || ''} ?`}
+        actions={[{ libelle: 'Supprimer', danger: true, onPress: () => supprimer(choisie) }]}
+        onFermer={() => setChoisie(null)}
+      />
+    </View>
   );
 }
 

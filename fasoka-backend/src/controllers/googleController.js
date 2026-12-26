@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const { OAuth2Client } = require('google-auth-library');
 const db = require('../config/database');
+const { reactiver } = require('../services/comptes');
 const { generateToken } = require('../utils/jwt');
 
 // Identifiant client OAuth « Application Web » créé dans Google Cloud Console.
@@ -51,6 +52,7 @@ async function loginGoogle(req, res, next) {
     // 1) Compte déjà relié à ce compte Google : simple connexion
     const lie = await db.query(`SELECT ${CHAMPS_UTILISATEUR} FROM users WHERE google_id = $1`, [googleId]);
     if (lie.rows[0]) {
+      await reactiver(lie.rows[0].id);
       return res.json({ user: lie.rows[0], token: generateToken(lie.rows[0].id) });
     }
 
@@ -75,6 +77,7 @@ async function loginGoogle(req, res, next) {
       if (!maj.rows[0]) {
         return res.status(409).json({ error: 'Ce compte est déjà relié à un autre compte Google.' });
       }
+      await reactiver(maj.rows[0].id);
       return res.json({ user: maj.rows[0], token: generateToken(maj.rows[0].id) });
     }
 

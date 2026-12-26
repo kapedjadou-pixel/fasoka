@@ -52,6 +52,12 @@ async function initialiserMessagerie() {
 
   // Pièces jointes : photos, vocaux, documents
   await db.query(`ALTER TABLE messages ADD COLUMN IF NOT EXISTS type VARCHAR(10) NOT NULL DEFAULT 'texte'`);
+  // Suppressions : masquage par côté (discussion ou message) et suppression pour tous
+  await db.query(`ALTER TABLE conversations ADD COLUMN IF NOT EXISTS client_masque BIGINT NOT NULL DEFAULT 0`);
+  await db.query(`ALTER TABLE conversations ADD COLUMN IF NOT EXISTS boutique_masque BIGINT NOT NULL DEFAULT 0`);
+  for (const colonne of ['masque_client', 'masque_boutique', 'supprime']) {
+    await db.query(`ALTER TABLE messages ADD COLUMN IF NOT EXISTS ${colonne} BOOLEAN NOT NULL DEFAULT FALSE`);
+  }
   await db.query(`ALTER TABLE messages ADD COLUMN IF NOT EXISTS piece_jointe_url TEXT`);
   await db.query(`ALTER TABLE messages ADD COLUMN IF NOT EXISTS nom_fichier VARCHAR(255)`);
   await db.query(`ALTER TABLE messages ADD COLUMN IF NOT EXISTS type_mime VARCHAR(100)`);
@@ -111,14 +117,14 @@ function coteValide(cote) {
 }
 
 const COLONNES_MESSAGE =
-  'id, type, expediteur, contenu, piece_jointe_url, nom_fichier, type_mime, taille_octets, duree_secondes, largeur, hauteur, created_at';
+  'id, type, expediteur, contenu, piece_jointe_url, nom_fichier, type_mime, taille_octets, duree_secondes, largeur, hauteur, created_at, supprime';
 
 // Charge une conversation : qui est le client, quelle boutique, si la personne connectée est le client et/ou
 // membre de la boutique, où en sont les coches, et si l'autre côté est « en ligne »
 async function chargerConversation(conversationId, userId) {
   if (!isUuid(conversationId)) return null;
   const result = await db.query(
-    `SELECT c.id, c.client_id, c.shop_id,
+    `SELECT c.id, c.client_id, c.shop_id, c.client_masque, c.boutique_masque,
             c.client_dernier_lu, c.client_dernier_recu, c.boutique_dernier_lu, c.boutique_dernier_recu,
             s.nom_boutique, s.logo_url,
             u.prenom AS client_prenom, u.nom AS client_nom, u.photo_profil_url AS client_photo,
@@ -253,9 +259,10 @@ async function listerConversationsClient(req, res, next) {
        JOIN shops s ON s.id = c.shop_id
        LEFT JOIN LATERAL (
          SELECT contenu, expediteur, type, nom_fichier, duree_secondes
-         FROM messages WHERE conversation_id = c.id ORDER BY id DESC LIMIT 1
+         FROM messages WHERE conversation_id = c.id AND id > c.client_masque AND NOT masque_client
+         ORDER BY id DESC LIMIT 1
        ) lm ON TRUE
-       WHERE c.client_id = $1 AND c.dernier_message_le IS NOT NULL
+       WHERE c.client_id = $1 AND lm.contenu IS NOT NULL AND c.dernier_message_le IS NOT NULL
        ORDER BY c.dernier_message_le DESC
        LIMIT 100`,
       [req.userId]
@@ -281,9 +288,10 @@ async function listerConversationsBoutique(req, res, next) {
        JOIN users u ON u.id = c.client_id
        LEFT JOIN LATERAL (
          SELECT contenu, expediteur, type, nom_fichier, duree_secondes
-         FROM messages WHERE conversation_id = c.id ORDER BY id DESC LIMIT 1
+         FROM messages WHERE conversation_id = c.id AND id > c.boutique_masque AND NOT masque_boutique
+         ORDER BY id DESC LIMIT 1
        ) lm ON TRUE
-       WHERE c.shop_id = $1 AND c.dernier_message_le IS NOT NULL
+       WHERE c.shop_id = $1 AND lm.contenu IS NOT NULL AND c.dernier_message_le IS NOT NULL
        ORDER BY c.dernier_message_le DESC
        LIMIT 100`,
       [req.params.shopId]
@@ -312,20 +320,22 @@ async function listerMessages(req, res, next) {
       return res.status(404).json({ error: 'Conversation introuvable.' });
     }
 
+    // Messages visibles de ce côté (`cote` est validé plus haut)
+    const visible = `AND NOT masque_${cote} AND id > ${Number(conversation[`${cote}_masque`])}`;
     const apres = entierPositif(req.query.apres);
     const avant = entierPositif(req.query.avant);
     let result;
     if (apres) {
       result = await db.query(
         `SELECT ${COLONNES_MESSAGE} FROM messages
-         WHERE conversation_id = $1 AND id > $2 ORDER BY id ASC LIMIT 200`,
+         WHERE conversation_id = $1 AND id > $2 ${visible} ORDER BY id ASC LIMIT 200`,
         [conversation.id, apres]
       );
     } else if (avant) {
       result = await db.query(
         `SELECT * FROM (
            SELECT ${COLONNES_MESSAGE} FROM messages
-           WHERE conversation_id = $1 AND id < $2 ORDER BY id DESC LIMIT $3
+           WHERE conversation_id = $1 AND id < $2 ${visible} ORDER BY id DESC LIMIT $3
          ) t ORDER BY id ASC`,
         [conversation.id, avant, TAILLE_PAGE]
       );
@@ -333,7 +343,7 @@ async function listerMessages(req, res, next) {
       result = await db.query(
         `SELECT * FROM (
            SELECT ${COLONNES_MESSAGE} FROM messages
-           WHERE conversation_id = $1 ORDER BY id DESC LIMIT $2
+           WHERE conversation_id = $1 ${visible} ORDER BY id DESC LIMIT $2
          ) t ORDER BY id ASC`,
         [conversation.id, TAILLE_PAGE]
       );
@@ -341,7 +351,9 @@ async function listerMessages(req, res, next) {
 
     if (!avant) await marquerCommeLu(conversation.id, cote);
 
+    const supprimes = await db.query(`SELECT id FROM messages WHERE conversation_id = $1 AND supprime`, [conversation.id]);
     res.json({
+      supprimes: supprimes.rows.map((r) => String(r.id)),
       conversation: decrire(conversation, cote),
       messages: result.rows.map((ligne) => formaterMessage(ligne, cote)),
       il_y_en_a_plus: !apres && result.rows.length === TAILLE_PAGE,
@@ -535,6 +547,7 @@ async function nonLus(req, res, next) {
 }
 
 module.exports = {
+  chargerConversation, estAutorise,
   initialiserMessagerie,
   toucherPresence,
   ouvrirConversation,

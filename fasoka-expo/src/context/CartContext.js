@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useCallback, useMemo, useEf
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from './AuthContext';
 import ModaleConfirmation from '../components/ModaleConfirmation';
+import { ApiClient } from '../api/apiClient';
 
 const CartContext = createContext(null);
 
@@ -109,6 +110,16 @@ export function CartProvider({ children }) {
 
   const total = useMemo(() => items.reduce((s, i) => s + Number(i.product.prix) * i.qte, 0), [items]);
   const nombreArticles = useMemo(() => items.reduce((s, i) => s + i.qte, 0), [items]);
+
+  // Un produit supprimé par la boutique disparaît aussi du panier
+  useEffect(() => {
+    if (!cleChargee) return;
+    items.forEach((i) => {
+      ApiClient.get(`/products/${i.product.id}`).catch((e) => {
+        if (e?.statusCode === 404 || e?.status === 404) supprimer(i.product.id);
+      });
+    });
+  }, [cleChargee, items.length]);
 
   return (
     <CartContext.Provider value={{ items, shopId, ajouter, changerQuantite, supprimer, vider, total, nombreArticles }}>
