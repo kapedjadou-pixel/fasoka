@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, TextInput, FlatList, TouchableOpacity, ActivityIndicator,
-  KeyboardAvoidingView, Platform, StyleSheet, Alert
+  KeyboardAvoidingView, Platform, StyleSheet, Alert, Pressable
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -18,6 +18,8 @@ import VisionneusePhoto from './VisionneusePhoto';
 import { libelleJour, jourDe, libelleVu, dureeLisible } from './formatage';
 import MenuActions from '../MenuActions';
 import ProfilInterlocuteur from './ProfilInterlocuteur';
+import BarreSelection from './BarreSelection';
+import useRetourEnArriere from '../../hooks/useRetourEnArriere';
 
 const LONGUEUR_MAX = 2000;
 const TAILLE_MAX_FICHIER = 10 * 1024 * 1024; // 10 Mo, comme sur le serveur
@@ -340,15 +342,24 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
     return resultat;
   }, [messages]);
 
-  const [messageChoisi, setMessageChoisi] = useState(null);
+  const [selection, setSelection] = useState([]); // messages choisis
+  const [confirmer, setConfirmer] = useState(false);
+  const enSelection = selection.length > 0;
+  const basculer = (id) => setSelection((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  useRetourEnArriere(enSelection, () => setSelection([]));
+  const choisis = messages.filter((x) => selection.includes(x.id));
   const [profilOuvert, setProfilOuvert] = useState(false);
 
-  async function supprimerMessage(m, pourTous) {
+  async function supprimerSelection(pourTous) {
+    const ids = selection;
+    setSelection([]);
     try {
-      await ApiClient.post(`/gestion/conversations/${conversation.id}/messages/${m.id}/supprimer`, { cote, pour_tous: pourTous });
-      setMessages((prec) => (pourTous
-        ? prec.map((x) => (x.id === m.id ? { ...x, supprime: true, type: 'texte', contenu: 'Message supprimé', piece_jointe_url: null } : x))
-        : prec.filter((x) => x.id !== m.id)));
+      for (const id of ids) {
+        await ApiClient.post(`/gestion/conversations/${conversation.id}/messages/${id}/supprimer`, { cote, pour_tous: pourTous });
+        setMessages((prec) => (pourTous
+          ? prec.map((x) => (x.id === id ? { ...x, supprime: true, type: 'texte', contenu: 'Message supprimé', piece_jointe_url: null } : x))
+          : prec.filter((x) => x.id !== id)));
+      }
     } catch (e) {
       Alert.alert('Suppression impossible', e instanceof ApiException ? e.message : 'Vérifie ta connexion.');
     }
@@ -372,13 +383,19 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
     }
     const m = item.m;
     return (
+      <View>
       <BulleMessage
         m={m}
         statut={m.est_moi ? statutDe(m, pointeurs) : null}
         onReessayer={reessayer}
         onOuvrirPhoto={setPhotoOuverte}
-        onAppuiLong={() => { if (!m.envoi && !m.echec) setMessageChoisi(m); }}
+        onAppuiLong={() => { if (!m.envoi && !m.echec) basculer(m.id); }}
       />
+      {enSelection && !m.envoi && !m.echec ? (
+        // Pendant la sélection, un clic ajoute ou retire le message sans l'ouvrir
+        <Pressable style={[StyleSheet.absoluteFill, selection.includes(m.id) && { backgroundColor: 'rgba(255,184,0,0.3)' }]} onPress={() => basculer(m.id)} />
+      ) : null}
+      </View>
     );
   }
 
@@ -394,6 +411,7 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top + 56 : 0}
     >
+      {enSelection ? <BarreSelection nombre={selection.length} onAnnuler={() => setSelection([])} onSupprimer={() => setConfirmer(true)} /> : null}
       <View style={styles.entete}>
         <TouchableOpacity
           onPress={onRetour}
@@ -418,13 +436,13 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
       </View>
 
       <MenuActions
-        visible={Boolean(messageChoisi)}
-        titre="Supprimer ce message ?"
+        visible={confirmer}
+        titre={`Supprimer ${selection.length > 1 ? `ces ${selection.length} messages` : 'ce message'} ?`}
         actions={[
-          ...(messageChoisi?.est_moi && !messageChoisi.supprime ? [{ libelle: 'Supprimer pour tous', danger: true, onPress: () => supprimerMessage(messageChoisi, true) }] : []),
-          { libelle: 'Supprimer pour moi', onPress: () => supprimerMessage(messageChoisi, false) },
+          ...(choisis.length && choisis.every((x) => x.est_moi && !x.supprime) ? [{ libelle: 'Supprimer pour tous', danger: true, onPress: () => supprimerSelection(true) }] : []),
+          { libelle: 'Supprimer pour moi', onPress: () => supprimerSelection(false) },
         ]}
-        onFermer={() => setMessageChoisi(null)}
+        onFermer={() => setConfirmer(false)}
       />
       {profilOuvert ? <ProfilInterlocuteur conversation={conversation} cote={cote} onFermer={() => setProfilOuvert(false)} /> : null}
 

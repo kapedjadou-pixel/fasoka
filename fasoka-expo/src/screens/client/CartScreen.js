@@ -22,9 +22,17 @@ const MODES = [
 // Panier : articles (photo, quantité, suppression), mode de réception, paiement, récapitulatif et envoi de la commande.
 // Une commande concerne une seule boutique. Le seul paiement proposé est « à la réception » (espèces) : le paiement
 // mobile n'est pas encore disponible.
-export default function CartScreen({ navigation }) {
+export default function CartScreen({ navigation, route }) {
   const espaceBarre = useEspaceBarre();
-  const { items, shopId, changerQuantite, supprimer, vider, total, nombreArticles } = useCart();
+  const { items: tout, changerQuantite, supprimer } = useCart();
+  // Commande en cours : une seule boutique, et un seul produit si l'on a touché « Acheter »
+  const { boutique, produit } = route?.params || {};
+  const shopId = boutique || tout[0]?.product.shop_id;
+  const items = tout.filter((i) => i.product.shop_id === shopId && (!produit || i.product.id === produit));
+  const total = items.reduce((s, i) => s + Number(i.product.prix) * i.qte, 0);
+  const nombreArticles = items.reduce((s, i) => s + i.qte, 0);
+  // Seuls les produits commandés (ou retirés ici) quittent le panier
+  const vider = () => items.forEach((i) => supprimer(i.product.id));
   const { user } = useAuth();
   const { width } = useWindowDimensions();
   const large = width >= 900;

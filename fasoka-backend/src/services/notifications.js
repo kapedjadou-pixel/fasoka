@@ -129,4 +129,12 @@ const notifierPaiement = sansBloquer(async (orderId) => {
   await creer(await vendeurs(c.shop_id), { ...base, cote: 'boutique' });
 });
 
-module.exports = { initialiser, notifierMessage, notifierNouvelleCommande, notifierStatut, notifierPaiement };
+const notifierAvis = sansBloquer(async (orderId, note) => {
+  const c = await commande(orderId);
+  if (!c) return;
+  await creer(await vendeurs(c.shop_id), {
+    type: 'avis', cote: 'boutique', titre: 'Nouvel avis client', texte: `Note ${note}/5 pour la commande n° ${c.numero}.`, cible: { id: c.id },
+  });
+});
+
+module.exports = { notifierAvis, initialiser, notifierMessage, notifierNouvelleCommande, notifierStatut, notifierPaiement };

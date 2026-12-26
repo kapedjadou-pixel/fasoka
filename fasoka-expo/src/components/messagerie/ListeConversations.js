@@ -9,6 +9,8 @@ import Avatar from './Avatar';
 import { apercuMessage, horodatageListe } from './formatage';
 import { useEspaceBarre } from '../../theme/barre';
 import MenuActions from '../MenuActions';
+import BarreSelection from './BarreSelection';
+import useRetourEnArriere from '../../hooks/useRetourEnArriere';
 
 // Liste des discussions. `cote` : 'client' (mes discussions avec des boutiques) ou 'boutique' (discussions avec
 // les clients de la boutique `shopId`). `actif` : vrai quand l'écran est affiché (l'actualisation s'arrête sinon).
@@ -17,29 +19,22 @@ export default function ListeConversations({ cote, shopId, onOuvrir, actif = tru
   const [conversations, setConversations] = useState(null); // null = premier chargement en cours
   const [erreur, setErreur] = useState(null);
   const { rafraichirNonLus } = useMessagerie();
-  const [choisie, setChoisie] = useState(null); // discussion sélectionnée par appui long
+  const [selection, setSelection] = useState([]); // discussions choisies (appui long puis clics)
+  const [confirmer, setConfirmer] = useState(false);
+  const enSelection = selection.length > 0;
+  const basculer = (id) => setSelection((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  useRetourEnArriere(enSelection, () => setSelection([]));
 
-  async function supprimer(c) {
+  async function supprimer() {
+    const ids = selection;
+    setSelection([]);
     try {
-      await ApiClient.post(`/gestion/conversations/${c.id}/masquer`, { cote });
-      setConversations((l) => l.filter((x) => x.id !== c.id));
-      rafraichirNonLus();
+      for (const id of ids) await ApiClient.post(`/gestion/conversations/${id}/masquer`, { cote });
     } catch (e) {
       setErreur(e instanceof ApiException ? e.message : 'Suppression impossible.');
     }
+    await charger();
   }
-
-  const charger = useCallback(async () => {
-    try {
-      const chemin = cote === 'client' ? '/messagerie/conversations' : `/messagerie/boutiques/${shopId}/conversations`;
-      const donnees = await ApiClient.get(chemin);
-      setConversations(donnees);
-      setErreur(null);
-      rafraichirNonLus();
-    } catch (e) {
-      setErreur(e instanceof ApiException ? e.message : 'Impossible de charger les discussions.');
-    }
-  }, [cote, shopId, rafraichirNonLus]);
 
   useActualisation(charger, 10000, actif && (cote === 'client' || Boolean(shopId)));
 
@@ -67,9 +62,9 @@ export default function ListeConversations({ cote, shopId, onOuvrir, actif = tru
     const nonLus = item.non_lus || 0;
     return (
       <TouchableOpacity
-        style={[styles.ligne, choisie?.id === item.id && { backgroundColor: 'rgba(255,184,0,0.2)' }]}
-        onLongPress={() => setChoisie(item)}
-        onPress={() => onOuvrir({ id: item.id, shop_id: item.shop_id, titre: item.titre, avatar: item.avatar })}
+        style={[styles.ligne, selection.includes(item.id) && { backgroundColor: 'rgba(255,184,0,0.2)' }]}
+        onLongPress={() => basculer(item.id)}
+        onPress={() => (enSelection ? basculer(item.id) : onOuvrir({ id: item.id, shop_id: item.shop_id, titre: item.titre, avatar: item.avatar }))}
         accessibilityRole="button"
         accessibilityLabel={`Discussion avec ${item.titre}${nonLus > 0 ? ', ' + nonLus + ' message(s) non lu(s)' : ''}`}
       >
@@ -102,6 +97,7 @@ export default function ListeConversations({ cote, shopId, onOuvrir, actif = tru
 
   return (
     <View style={{ flex: 1 }}>
+      {enSelection ? <BarreSelection nombre={selection.length} onAnnuler={() => setSelection([])} onSupprimer={() => setConfirmer(true)} /> : null}
     <FlatList
       data={conversations}
       keyExtractor={(item) => item.id}
@@ -129,10 +125,10 @@ export default function ListeConversations({ cote, shopId, onOuvrir, actif = tru
       }
     />
       <MenuActions
-        visible={Boolean(choisie)}
-        titre={`Supprimer la discussion avec ${choisie?.titre || ''} ?`}
-        actions={[{ libelle: 'Supprimer', danger: true, onPress: () => supprimer(choisie) }]}
-        onFermer={() => setChoisie(null)}
+        visible={confirmer}
+        titre={`Supprimer ${selection.length > 1 ? `ces ${selection.length} discussions` : 'cette discussion'} ?`}
+        actions={[{ libelle: 'Supprimer', danger: true, onPress: supprimer }]}
+        onFermer={() => setConfirmer(false)}
       />
     </View>
   );

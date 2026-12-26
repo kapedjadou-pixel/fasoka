@@ -15,6 +15,7 @@ import LigneArticle from './LigneArticle';
 import SuiviStatut from './SuiviStatut';
 import { dateHeure } from './format';
 import { useEspaceBarre } from '../../theme/barre';
+import { NoterCommande } from '../Avis';
 
 function Bloc({ titre, children }) {
   return (
@@ -203,6 +204,7 @@ export default function DetailCommande({ orderId, cote, onRetour, onMaj, onConta
         onConfirmer={() => changerStatut('annulee')}
         onAnnuler={() => setAnnulation(false)}
       />
+        {cote === 'client' && commande.statut === 'livree' ? <NoterCommande orderId={orderId} /> : null}
     </ScrollView>
   );
 }

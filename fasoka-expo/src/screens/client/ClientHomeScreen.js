@@ -26,6 +26,7 @@ import CarteBoutique from '../../components/accueil/CarteBoutique';
 import RangeeHorizontale from '../../components/accueil/RangeeHorizontale';
 import SqueletteCartes from '../../components/accueil/SqueletteCartes';
 import { useEspaceBarre } from '../../theme/barre';
+import { useCart } from '../../context/CartContext';
 
 const CLE_RECENTES = 'fasoka_recherches_recentes';
 const MAX_RECENTES = 5;
@@ -41,6 +42,7 @@ function nouvelleGraine() {
 export default function ClientHomeScreen({ navigation, route }) {
   const espaceBarre = useEspaceBarre();
   const { user } = useAuth();
+  const { setPanierOuvert } = useCart();
   const { maBoutique } = useSpace();
   const { width } = useWindowDimensions();
   const { demanderAjout, modale: modaleAjout } = useAjoutPanier();
@@ -450,7 +452,7 @@ export default function ClientHomeScreen({ navigation, route }) {
           maBoutiqueId={maBoutique ? maBoutique.id : null}
           onFermer={() => setVue(null)}
           onContacter={(produit) => { setVue(null); contacterBoutique(produit); }}
-          onVoirPanier={() => { setVue(null); navigation.navigate('Panier'); }}
+          onVoirPanier={() => { setVue(null); setPanierOuvert(true); }}
           onOuvrirAutre={(produit) => setVue({ type: 'produit', produit })}
           onOuvrirBoutique={(id, apercu) => ouvrirBoutique(id, apercu)}
         />

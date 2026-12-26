@@ -20,6 +20,7 @@ import CartScreen from '../screens/client/CartScreen';
 import HistoryScreen from '../screens/client/HistoryScreen';
 import MessagesScreen from '../screens/client/MessagesScreen';
 import ProfileScreen from '../screens/client/ProfileScreen';
+import FenetrePanier from '../components/FenetrePanier';
 
 const Tab = createBottomTabNavigator();
 
@@ -267,7 +268,7 @@ function ActionsEntete({ navigation }) {
   return (
     <View style={entete.rangee}>
       <FenetreFavoris />
-      {bouton('Panier', 'cart', '#4F5BD5', nombreArticles, () => navigation.navigate('Panier'))}
+      <FenetrePanier />
       <ClocheNotifications />
     </View>
   );

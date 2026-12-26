@@ -1,7 +1,6 @@
 import React, { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from './AuthContext';
-import ModaleConfirmation from '../components/ModaleConfirmation';
 import { ApiClient } from '../api/apiClient';
 
 const CartContext = createContext(null);
@@ -33,6 +32,7 @@ export function CartProvider({ children }) {
   const cle = user ? `fasoka_panier_${user.id}` : null;
   const [items, setItems] = useState([]); // { product, qte }
   const [shopId, setShopId] = useState(null);
+  const [panierOuvert, setPanierOuvert] = useState(false);
   const [cleChargee, setCleChargee] = useState(null); // clé de stockage dont le contenu a été lu
 
   // Lecture du panier enregistré au démarrage ou quand le compte change
@@ -74,8 +74,6 @@ export function CartProvider({ children }) {
     const compact = produitCompact(produit);
     setItems((prev) => {
       let base = prev;
-      // Un panier = une seule boutique à la fois
-      if (shopId && shopId !== produit.shop_id) base = [];
       const existant = base.find((i) => i.product.id === produit.id);
       if (existant) {
         return base.map((i) =>
@@ -122,7 +120,7 @@ export function CartProvider({ children }) {
   }, [cleChargee, items.length]);
 
   return (
-    <CartContext.Provider value={{ items, shopId, ajouter, changerQuantite, supprimer, vider, total, nombreArticles }}>
+    <CartContext.Provider value={{ panierOuvert, setPanierOuvert, items, shopId, ajouter, changerQuantite, supprimer, vider, total, nombreArticles }}>
       {children}
     </CartContext.Provider>
   );
@@ -136,38 +134,13 @@ export function useCart() {
 // avant de le vider (il ne peut y avoir qu'une boutique par commande). `modale` est à afficher dans l'écran appelant.
 // `surAjout` est appelé quand le produit a réellement été ajouté (tout de suite, ou après confirmation).
 export function useAjoutPanier() {
-  const { ajouter, items, shopId } = useCart();
-  const [attente, setAttente] = useState(null);
-
+  const { ajouter } = useCart();
+  // Le panier accepte plusieurs boutiques : l'ajout est toujours direct
   const demanderAjout = useCallback((produit, quantite = 1, surAjout) => {
-    if (items.length > 0 && shopId && shopId !== produit.shop_id) {
-      setAttente({ produit, quantite, surAjout });
-      return false;
-    }
     ajouter(produit, quantite);
     if (surAjout) surAjout();
     return true;
-  }, [ajouter, items.length, shopId]);
+  }, [ajouter]);
 
-  const nombre = items.reduce((s, i) => s + i.qte, 0);
-  const nomBoutique = items[0] && items[0].product.nom_boutique ? items[0].product.nom_boutique : 'une autre boutique';
-
-  const modale = (
-    <ModaleConfirmation
-      visible={Boolean(attente)}
-      titre="Remplacer votre panier ?"
-      message={`Votre panier contient ${nombre} article${nombre > 1 ? 's' : ''} de ${nomBoutique}. Une commande ne concerne qu'une seule boutique : ajouter ce produit videra le panier actuel.`}
-      libelleConfirmer="Remplacer le panier"
-      onConfirmer={() => {
-        if (attente) {
-          ajouter(attente.produit, attente.quantite);
-          if (attente.surAjout) attente.surAjout();
-        }
-        setAttente(null);
-      }}
-      onAnnuler={() => setAttente(null)}
-    />
-  );
-
-  return { demanderAjout, modale };
+  return { demanderAjout, modale: null };
 }

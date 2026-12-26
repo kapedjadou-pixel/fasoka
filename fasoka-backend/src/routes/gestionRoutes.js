@@ -5,6 +5,7 @@ const db = require('../config/database');
 const { requireAuth } = require('../middleware/auth');
 const { chargerConversation, estAutorise } = require('../controllers/messagerieController');
 const { envoyerEmail, emailConfigure } = require('../services/emailService');
+const { notifierAvis } = require('../services/notifications');
 const { preparer } = require('../services/comptes');
 
 const router = express.Router();
@@ -127,6 +128,37 @@ router.post('/compte/supprimer', requireAuth, route(async (req, res) => {
   await db.query(`DELETE FROM push_tokens WHERE user_id = $1`, [req.userId]).catch(() => {});
   await db.query(`DELETE FROM notifications WHERE user_id = $1`, [req.userId]).catch(() => {});
   res.json({ ok: true });
+}));
+
+// ---- Notes des boutiques : une note par commande livrée
+router.get('/commandes/:id/avis', requireAuth, route(async (req, res) => {
+  const r = await db.query(`SELECT note, commentaire FROM reviews WHERE order_id::text = $1 AND client_id = $2`, [req.params.id, req.userId]);
+  res.json({ avis: r.rows[0] || null });
+}));
+
+router.post('/commandes/:id/avis', requireAuth, route(async (req, res) => {
+  const note = Number(req.body.note);
+  if (!Number.isInteger(note) || note < 1 || note > 5) return refus(res, 400, 'Choisis une note de 1 à 5 étoiles.');
+  const o = await db.query(`SELECT id, shop_id FROM orders WHERE id::text = $1 AND client_id = $2 AND statut = 'livree'`, [req.params.id, req.userId]);
+  if (!o.rows[0]) return refus(res, 403, 'La note est possible après la livraison.');
+  const commentaire = String(req.body.commentaire || '').trim().slice(0, 500) || null;
+  const r = await db.query(
+    `INSERT INTO reviews (shop_id, client_id, order_id, note, commentaire)
+     SELECT $1, $2, $3, $4, $5 WHERE NOT EXISTS (SELECT 1 FROM reviews WHERE order_id = $3)`,
+    [o.rows[0].shop_id, req.userId, o.rows[0].id, note, commentaire]
+  );
+  if (!r.rowCount) return refus(res, 409, 'Tu as déjà noté cette commande.');
+  notifierAvis(o.rows[0].id, note);
+  res.status(201).json({ avis: { note, commentaire } });
+}));
+
+router.get('/boutiques/:id/avis', route(async (req, res) => {
+  const filtre = `FROM reviews r JOIN users u ON u.id = r.client_id WHERE r.shop_id::text = $1`;
+  const [total, liste] = await Promise.all([
+    db.query(`SELECT COALESCE(AVG(r.note), 0)::float AS moyenne, COUNT(*)::int AS nombre ${filtre}`, [req.params.id]),
+    db.query(`SELECT r.id, r.note, r.commentaire, r.created_at, u.prenom ${filtre} ORDER BY r.created_at DESC LIMIT 10`, [req.params.id]),
+  ]);
+  res.json({ ...total.rows[0], avis: liste.rows });
 }));
 
 module.exports = router;

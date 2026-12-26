@@ -4,6 +4,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AvisBoutique } from './Avis';
 import { COLORS } from '../theme/colors';
 import { ApiClient, ApiException } from '../api/apiClient';
 import { useAjoutPanier } from '../context/CartContext';
@@ -166,6 +167,8 @@ export default function BoutiquePage({ boutiqueId, apercu, maBoutiqueId, onFerme
               </TouchableOpacity>
             ) : null}
 
+            <AvisBoutique shopId={boutiqueId} />
+
             {/* Produits */}
             <Text style={styles.titreSection}>Produits de la boutique</Text>
             <View style={styles.rechercheLigne}>
@@ -225,7 +228,7 @@ const styles = StyleSheet.create({
   retour: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 6, alignSelf: 'flex-start' },
   retourTexte: { fontSize: 15, fontWeight: '700', color: COLORS.noir },
   contenu: { width: '100%', maxWidth: 1400, alignSelf: 'center', paddingTop: 14 },
-  entete: { backgroundColor: COLORS.marine, borderRadius: 18, padding: 18 },
+  entete: { backgroundColor: COLORS.noir, borderRadius: 18, padding: 18 },
   enteteHaut: { flexDirection: 'row', alignItems: 'center' },
   nom: { fontSize: 22, fontWeight: '900', color: COLORS.blanc, flexShrink: 1 },
   sousNom: { fontSize: 13, color: COLORS.or, marginTop: 3 },
