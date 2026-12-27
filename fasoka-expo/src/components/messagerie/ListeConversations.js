@@ -36,6 +36,19 @@ export default function ListeConversations({ cote, shopId, onOuvrir, actif = tru
     await charger();
   }
 
+
+  const charger = useCallback(async () => {
+    try {
+      const chemin = cote === 'client' ? '/messagerie/conversations' : `/messagerie/boutiques/${shopId}/conversations`;
+      const donnees = await ApiClient.get(chemin);
+      setConversations(donnees);
+      setErreur(null);
+      rafraichirNonLus();
+    } catch (e) {
+      setErreur(e instanceof ApiException ? e.message : 'Impossible de charger les discussions.');
+    }
+  }, [cote, shopId, rafraichirNonLus]);
+
   useActualisation(charger, 10000, actif && (cote === 'client' || Boolean(shopId)));
 
   if (conversations === null && !erreur) {
