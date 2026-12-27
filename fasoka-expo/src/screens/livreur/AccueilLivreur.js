@@ -4,6 +4,7 @@ import { ApiClient, ApiException } from '../../api/apiClient';
 import useActualisation from '../../hooks/useActualisation';
 import { useAuth } from '../../context/AuthContext';
 import Avatar from '../../components/messagerie/Avatar';
+import useEcrire from '../../hooks/useEcrire';
 import { Bouton, styles, fcfa } from './commun';
 
 export default function AccueilLivreur() {
@@ -11,6 +12,7 @@ export default function AccueilLivreur() {
   const [moi, setMoi] = useState({ boutiques: [] });
   const [tableau, setTableau] = useState(null);
   const [message, setMessage] = useState(null);
+  const ecrire = useEcrire('livreur', setMessage);
   const erreur = (e) => setMessage(e instanceof ApiException ? e.message : 'Connexion impossible.');
 
   const charger = useCallback(() => Promise.all([ApiClient.get('/livraisons/moi'), ApiClient.get('/livraisons/moi/tableau')])
@@ -62,7 +64,9 @@ export default function AccueilLivreur() {
       {moi.boutiques.map((b) => (
         <View key={b.id} style={styles.carte}>
           <Text style={styles.titre}>{b.nom_boutique}{b.ville ? ` · ${b.ville}` : ''}</Text>
-          {b.actif ? null : (
+          {b.actif ? (
+            <Bouton libelle="Écrire à la boutique" icone="chatbubble-ellipses" onPress={() => ecrire({ shop_id: b.shop_id })} />
+          ) : (
             <>
               <Text style={styles.texte}>Cette boutique vous invite à livrer ses commandes.</Text>
               <Bouton libelle="Accepter" fort onPress={() => agir(b.id, { accepter: true })} />

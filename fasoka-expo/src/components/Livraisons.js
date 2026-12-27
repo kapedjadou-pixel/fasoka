@@ -3,6 +3,7 @@ import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ApiClient, ApiException } from '../api/apiClient';
 import Avatar from './messagerie/Avatar';
+import useEcrire from '../hooks/useEcrire';
 import { COLORS } from '../theme/colors';
 import { OMBRE } from '../theme/ombre';
 
@@ -11,6 +12,7 @@ export function GestionLivreurs({ shopId }) {
   const [d, setD] = useState(null);
   const [identifiant, setIdentifiant] = useState('');
   const [message, setMessage] = useState(null);
+  const ecrire = useEcrire('boutique', setMessage);
 
   const charger = useCallback(() => ApiClient.get(`/livraisons/boutiques/${shopId}`).then(setD).catch(() => {}), [shopId]);
   useEffect(() => { charger(); }, [charger]);
@@ -36,6 +38,11 @@ export function GestionLivreurs({ shopId }) {
             {l.bio ? <Text style={styles.texte}>{l.bio}</Text> : null}
             <Text style={styles.texte}>{l.actif ? `${l.en_cours}/${d.capacite} commandes · ${l.disponible ? 'disponible' : 'indisponible'}` : 'Invitation en attente'}</Text>
           </View>
+          {l.actif ? (
+            <Pressable hitSlop={10} accessibilityLabel={`Écrire à ${l.prenom}`} onPress={() => ecrire({ shop_id: shopId, driver_id: l.id })}>
+              <Ionicons name="chatbubble-ellipses" size={21} color={COLORS.marine} />
+            </Pressable>
+          ) : null}
           <Pressable hitSlop={10} accessibilityLabel={`Retirer ${l.prenom}`} onPress={() => faire(() => ApiClient.delete(`/livraisons/boutiques/${shopId}/${l.id}`))}>
             <Ionicons name="person-remove" size={20} color={COLORS.rouge} />
           </Pressable>
@@ -72,6 +79,8 @@ export function GestionLivreurs({ shopId }) {
 // Dans le détail d'une commande à livrer
 export function SuiviLivraison({ orderId, cote, statut }) {
   const [l, setL] = useState(null);
+  const [erreur, setErreur] = useState(null);
+  const ecrire = useEcrire(cote, setErreur);
   useEffect(() => {
     ApiClient.get(`/livraisons/commandes/${orderId}`, { cote }).then((r) => setL(r.livraison)).catch(() => {});
   }, [orderId, cote, statut]);
@@ -82,6 +91,10 @@ export function SuiviLivraison({ orderId, cote, statut }) {
       {l.livreur ? <Avatar uri={l.photo} nom={l.livreur} taille={48} /> : null}
       {l.transport || l.bio ? <Text style={styles.texte}>{[l.transport, l.bio].filter(Boolean).join(' · ')}</Text> : null}
       <Text style={styles.texte}>{l.livreur ? `Livreur : ${l.livreur}${l.telephone ? ` · ${l.telephone}` : ''}` : 'En attente d’un livreur.'}</Text>
+      {cote === 'client' && l.code && l.livreur ? (
+        <Pressable style={styles.bouton} onPress={() => ecrire({ order_id: orderId })}><Text style={styles.nom}>Écrire au livreur</Text></Pressable>
+      ) : null}
+      {erreur ? <Text style={styles.texte}>{erreur}</Text> : null}
       {l.code ? (
         <>
           <Text style={styles.code}>{l.code}</Text>

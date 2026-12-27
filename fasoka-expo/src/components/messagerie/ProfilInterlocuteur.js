@@ -14,7 +14,7 @@ export default function ProfilInterlocuteur({ conversation, cote, onFermer }) {
     ApiClient.get(`/gestion/conversations/${conversation.id}/profil`, { cote }).then(setProfil).catch(onFermer);
   }, []);
 
-  if (cote === 'client' && profil) {
+  if (profil?.shop_id) {
     return produit ? (
       <ProductDetail key={produit.id} produit={produit} onFermer={() => setProduit(null)} onContacter={onFermer}
         onVoirPanier={onFermer} onOuvrirAutre={setProduit} onOuvrirBoutique={() => setProduit(null)} />

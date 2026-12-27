@@ -29,7 +29,9 @@ export default function ListeConversations({ cote, shopId, onOuvrir, actif = tru
     const ids = selection;
     setSelection([]);
     try {
-      for (const id of ids) await ApiClient.post(`/gestion/conversations/${id}/masquer`, { cote });
+      for (const id of ids) {
+        await ApiClient.post(`/gestion/conversations/${id}/masquer`, { cote: conversations.find((c) => c.id === id)?.cote || cote });
+      }
     } catch (e) {
       setErreur(e instanceof ApiException ? e.message : 'Suppression impossible.');
     }
@@ -39,7 +41,7 @@ export default function ListeConversations({ cote, shopId, onOuvrir, actif = tru
 
   const charger = useCallback(async () => {
     try {
-      const chemin = cote === 'client' ? '/messagerie/conversations' : `/messagerie/boutiques/${shopId}/conversations`;
+      const chemin = cote === 'livreur' ? '/messagerie/livreur' : cote === 'client' ? '/messagerie/conversations' : `/messagerie/boutiques/${shopId}/conversations`;
       const donnees = await ApiClient.get(chemin);
       setConversations(donnees);
       setErreur(null);
@@ -49,7 +51,7 @@ export default function ListeConversations({ cote, shopId, onOuvrir, actif = tru
     }
   }, [cote, shopId, rafraichirNonLus]);
 
-  useActualisation(charger, 10000, actif && (cote === 'client' || Boolean(shopId)));
+  useActualisation(charger, 10000, actif && (cote !== 'boutique' || Boolean(shopId)));
 
   if (conversations === null && !erreur) {
     return (
@@ -77,7 +79,7 @@ export default function ListeConversations({ cote, shopId, onOuvrir, actif = tru
       <TouchableOpacity
         style={[styles.ligne, selection.includes(item.id) && { backgroundColor: 'rgba(255,184,0,0.2)' }]}
         onLongPress={() => basculer(item.id)}
-        onPress={() => (enSelection ? basculer(item.id) : onOuvrir({ id: item.id, shop_id: item.shop_id, titre: item.titre, avatar: item.avatar }))}
+        onPress={() => (enSelection ? basculer(item.id) : onOuvrir({ id: item.id, shop_id: item.shop_id, titre: item.titre, avatar: item.avatar, cote: item.cote }))}
         accessibilityRole="button"
         accessibilityLabel={`Discussion avec ${item.titre}${nonLus > 0 ? ', ' + nonLus + ' message(s) non lu(s)' : ''}`}
       >

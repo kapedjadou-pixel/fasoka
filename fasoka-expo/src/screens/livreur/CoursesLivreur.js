@@ -2,6 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, TextInput, ScrollView, Linking } from 'react-native';
 import { ApiClient, ApiException } from '../../api/apiClient';
 import useActualisation from '../../hooks/useActualisation';
+import useEcrire from '../../hooks/useEcrire';
 import { COLORS } from '../../theme/colors';
 import { Bouton, styles, fcfa, numero } from './commun';
 
@@ -13,6 +14,7 @@ export default function CoursesLivreur() {
   const [historique, setHistorique] = useState([]);
   const [codes, setCodes] = useState({});
   const [message, setMessage] = useState(null);
+  const ecrire = useEcrire('livreur', setMessage);
 
   const charger = useCallback(() => Promise.all([ApiClient.get('/livraisons/moi'), ApiClient.get('/livraisons/moi/tableau')])
     .then(([m, t]) => { setDonnees(m); setHistorique(t.historique); })
@@ -53,6 +55,7 @@ export default function CoursesLivreur() {
               <Bouton libelle="Itinéraire" icone="navigate" onPress={() => itineraire(l.position_lat != null ? `${l.position_lat},${l.position_lng}` : l.adresse_livraison)} />
               {l.telephone ? <Bouton libelle="Appeler" icone="call" onPress={() => Linking.openURL(`tel:${l.telephone}`)} /> : null}
             </View>
+            <Bouton libelle="Écrire au client" icone="chatbubble-ellipses" onPress={() => ecrire({ order_id: l.id })} />
             {l.partie_le ? (
               <>
                 <TextInput style={styles.champ} value={codes[l.id] || ''} onChangeText={(t) => setCodes({ ...codes, [l.id]: t })}

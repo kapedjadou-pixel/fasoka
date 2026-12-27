@@ -15,11 +15,13 @@ export function MessagerieProvider({ children }) {
   const { user } = useAuth();
   const [nonLusClient, setNonLusClient] = useState(0);
   const [parBoutique, setParBoutique] = useState({});
+  const [nonLusLivreur, setNonLusLivreur] = useState(0);
 
   const rafraichirNonLus = useCallback(async () => {
     try {
       const donnees = await ApiClient.get('/messagerie/non-lus');
       setNonLusClient(donnees.client || 0);
+      setNonLusLivreur(donnees.livreur || 0);
       const compteurs = {};
       (donnees.boutiques || []).forEach((b) => {
         compteurs[b.shop_id] = b.non_lus;
@@ -37,16 +39,18 @@ export function MessagerieProvider({ children }) {
     if (!user) {
       setNonLusClient(0);
       setParBoutique({});
+      setNonLusLivreur(0);
     }
   }, [user]);
 
   const valeur = useMemo(
     () => ({
       nonLusClient,
+      nonLusLivreur,
       nonLusBoutique: (shopId) => parBoutique[shopId] || 0,
       rafraichirNonLus,
     }),
-    [nonLusClient, parBoutique, rafraichirNonLus]
+    [nonLusClient, nonLusLivreur, parBoutique, rafraichirNonLus]
   );
 
   return <MessagerieContext.Provider value={valeur}>{children}</MessagerieContext.Provider>;

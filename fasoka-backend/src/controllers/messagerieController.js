@@ -45,6 +45,12 @@ async function initialiserMessagerie() {
   await db.query(`CREATE INDEX IF NOT EXISTS idx_conversations_client ON conversations(client_id, dernier_message_le DESC)`);
   await db.query(`CREATE INDEX IF NOT EXISTS idx_conversations_boutique ON conversations(shop_id, dernier_message_le DESC)`);
 
+  // Discussions avec les livreurs
+  await db.query(`ALTER TABLE conversations ADD COLUMN IF NOT EXISTS genre VARCHAR(10) NOT NULL DEFAULT 'boutique'`);
+  await db.query(`ALTER TABLE conversations ADD COLUMN IF NOT EXISTS livreur_id UUID REFERENCES users(id) ON DELETE CASCADE`);
+  await db.query(`CREATE UNIQUE INDEX IF NOT EXISTS idx_conversation_unique ON conversations (client_id, shop_id, genre, (COALESCE(livreur_id, '00000000-0000-0000-0000-000000000000'::uuid)))`);
+  await db.query(`ALTER TABLE conversations DROP CONSTRAINT IF EXISTS conversations_client_id_shop_id_key`);
+
   // Présence (« en ligne ») et accusés de réception (coches)
   await db.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS derniere_activite TIMESTAMP`);
   await db.query(`ALTER TABLE conversations ADD COLUMN IF NOT EXISTS client_dernier_recu BIGINT NOT NULL DEFAULT 0`);
@@ -124,7 +130,8 @@ const COLONNES_MESSAGE =
 async function chargerConversation(conversationId, userId) {
   if (!isUuid(conversationId)) return null;
   const result = await db.query(
-    `SELECT c.id, c.client_id, c.shop_id, c.client_masque, c.boutique_masque,
+    `SELECT c.id, c.client_id, c.shop_id, c.client_masque, c.boutique_masque, c.genre, c.livreur_id,
+            l.prenom AS livreur_prenom, l.nom AS livreur_nom, l.photo_profil_url AS livreur_photo,
             c.client_dernier_lu, c.client_dernier_recu, c.boutique_dernier_lu, c.boutique_dernier_recu,
             s.nom_boutique, s.logo_url,
             u.prenom AS client_prenom, u.nom AS client_nom, u.photo_profil_url AS client_photo,
@@ -133,16 +140,18 @@ async function chargerConversation(conversationId, userId) {
             b.boutique_vu_le,
             (b.boutique_vu_le > NOW() - INTERVAL '70 seconds') AS boutique_en_ligne,
             (c.client_id = $2) AS est_client,
-            (s.owner_id = $2 OR EXISTS (
+            (CASE WHEN c.genre = 'course' THEN c.livreur_id = $2 ELSE (s.owner_id = $2 OR EXISTS (
                SELECT 1 FROM shop_team_members tm WHERE tm.shop_id = s.id AND tm.user_id = $2
-            )) AS est_boutique
+            )) END) AS est_boutique
      FROM conversations c
      JOIN shops s ON s.id = c.shop_id
      JOIN users u ON u.id = c.client_id
      LEFT JOIN LATERAL (
        SELECT MAX(x.derniere_activite) AS boutique_vu_le FROM users x
-       WHERE x.id = s.owner_id OR x.id IN (SELECT user_id FROM shop_team_members WHERE shop_id = s.id)
+       WHERE CASE WHEN c.genre = 'course' THEN x.id = c.livreur_id
+                  ELSE x.id = s.owner_id OR x.id IN (SELECT user_id FROM shop_team_members WHERE shop_id = s.id) END
      ) b ON TRUE
+     LEFT JOIN users l ON l.id = c.livreur_id
      WHERE c.id = $1`,
     [conversationId, userId]
   );
@@ -154,8 +163,32 @@ function estAutorise(conversation, cote) {
   return (cote === 'client' && conversation.est_client) || (cote === 'boutique' && conversation.est_boutique);
 }
 
+// On écrit à un livreur (ou en tant que livreur) seulement tant que la relation existe
+async function peutEcrire(c) {
+  if (c.genre === 'boutique') return true;
+  await require('../services/livraisons').preparer();
+  const r = c.genre === 'equipe'
+    ? await db.query(`SELECT 1 FROM shop_drivers WHERE shop_id = $1 AND user_id = $2 AND actif`, [c.shop_id, c.livreur_id])
+    : await db.query(
+      `SELECT 1 FROM deliveries d JOIN shop_drivers l ON l.id = d.driver_id JOIN orders o ON o.id = d.order_id
+       WHERE d.shop_id = $1 AND l.user_id = $2 AND o.client_id = $3 AND o.statut NOT IN ('livree', 'annulee') LIMIT 1`,
+      [c.shop_id, c.livreur_id, c.client_id]
+    );
+  return r.rowCount > 0;
+}
+const FERME = 'Discussion fermée : la livraison est terminée.';
+
 // Titre et photo affichés : le client voit la boutique, la boutique voit le client
 function decrire(conversation, cote) {
+  const livreur = `${conversation.livreur_prenom || ''} · Livreur`;
+  if (conversation.genre === 'course') {
+    return cote === 'client'
+      ? { id: conversation.id, shop_id: conversation.shop_id, titre: livreur, avatar: conversation.livreur_photo }
+      : { id: conversation.id, shop_id: conversation.shop_id, titre: conversation.client_prenom || 'Client', avatar: conversation.client_photo };
+  }
+  if (conversation.genre === 'equipe' && cote === 'boutique') {
+    return { id: conversation.id, shop_id: conversation.shop_id, titre: livreur, avatar: conversation.livreur_photo };
+  }
   if (cote === 'client') {
     return { id: conversation.id, shop_id: conversation.shop_id, titre: conversation.nom_boutique, avatar: conversation.logo_url };
   }
@@ -231,7 +264,7 @@ async function ouvrirConversation(req, res, next) {
 
     const conversation = await db.query(
       `INSERT INTO conversations (client_id, shop_id) VALUES ($1, $2)
-       ON CONFLICT (client_id, shop_id) DO UPDATE SET client_id = EXCLUDED.client_id
+       ON CONFLICT (client_id, shop_id, genre, (COALESCE(livreur_id, '00000000-0000-0000-0000-000000000000'::uuid))) DO UPDATE SET client_id = EXCLUDED.client_id
        RETURNING id`,
       [req.userId, shop_id]
     );
@@ -250,19 +283,22 @@ async function ouvrirConversation(req, res, next) {
 async function listerConversationsClient(req, res, next) {
   try {
     const result = await db.query(
-      `SELECT c.id, c.shop_id, s.nom_boutique AS titre, s.logo_url AS avatar,
+      `SELECT c.id, c.shop_id,
+              CASE WHEN c.genre = 'course' THEN l.prenom || ' · Livreur' ELSE s.nom_boutique END AS titre,
+              CASE WHEN c.genre = 'course' THEN l.photo_profil_url ELSE s.logo_url END AS avatar,
               lm.contenu AS dernier_contenu, lm.expediteur AS dernier_expediteur, lm.type AS dernier_type,
               lm.nom_fichier AS dernier_nom_fichier, lm.duree_secondes AS dernier_duree, c.dernier_message_le,
               (SELECT COUNT(*) FROM messages m
                 WHERE m.conversation_id = c.id AND m.expediteur = 'boutique' AND m.id > c.client_dernier_lu)::int AS non_lus
        FROM conversations c
        JOIN shops s ON s.id = c.shop_id
+       LEFT JOIN users l ON l.id = c.livreur_id
        LEFT JOIN LATERAL (
          SELECT contenu, expediteur, type, nom_fichier, duree_secondes
          FROM messages WHERE conversation_id = c.id AND id > c.client_masque AND NOT masque_client
          ORDER BY id DESC LIMIT 1
        ) lm ON TRUE
-       WHERE c.client_id = $1 AND lm.contenu IS NOT NULL AND c.dernier_message_le IS NOT NULL
+       WHERE c.client_id = $1 AND c.genre <> 'equipe' AND lm.contenu IS NOT NULL AND c.dernier_message_le IS NOT NULL
        ORDER BY c.dernier_message_le DESC
        LIMIT 100`,
       [req.userId]
@@ -278,7 +314,7 @@ async function listerConversationsBoutique(req, res, next) {
   try {
     const result = await db.query(
       `SELECT c.id, c.shop_id,
-              COALESCE(NULLIF(TRIM(u.prenom || ' ' || u.nom), ''), 'Client') AS titre,
+              COALESCE(NULLIF(TRIM(u.prenom || ' ' || u.nom), ''), 'Client') || CASE WHEN c.genre = 'equipe' THEN ' · Livreur' ELSE '' END AS titre,
               u.photo_profil_url AS avatar,
               lm.contenu AS dernier_contenu, lm.expediteur AS dernier_expediteur, lm.type AS dernier_type,
               lm.nom_fichier AS dernier_nom_fichier, lm.duree_secondes AS dernier_duree, c.dernier_message_le,
@@ -291,7 +327,7 @@ async function listerConversationsBoutique(req, res, next) {
          FROM messages WHERE conversation_id = c.id AND id > c.boutique_masque AND NOT masque_boutique
          ORDER BY id DESC LIMIT 1
        ) lm ON TRUE
-       WHERE c.shop_id = $1 AND lm.contenu IS NOT NULL AND c.dernier_message_le IS NOT NULL
+       WHERE c.shop_id = $1 AND c.genre <> 'course' AND lm.contenu IS NOT NULL AND c.dernier_message_le IS NOT NULL
        ORDER BY c.dernier_message_le DESC
        LIMIT 100`,
       [req.params.shopId]
@@ -406,6 +442,7 @@ async function envoyerMessage(req, res, next) {
     if (!estAutorise(conversation, cote)) {
       return res.status(404).json({ error: 'Conversation introuvable.' });
     }
+    if (!(await peutEcrire(conversation))) return res.status(403).json({ error: FERME });
 
     const ligne = await enregistrerMessage({ conversationId: conversation.id, cote, userId: req.userId, contenu: texte });
     effacerEcriture(conversation.id, cote);
@@ -435,6 +472,7 @@ async function envoyerPieceJointe(req, res, next) {
     if (!estAutorise(conversation, cote)) {
       return res.status(404).json({ error: 'Conversation introuvable.' });
     }
+    if (!(await peutEcrire(conversation))) return res.status(403).json({ error: FERME });
     if (!cloudinaryConfigure()) {
       return res.status(503).json({ error: "L'envoi de fichiers n'est pas disponible pour le moment." });
     }
@@ -525,7 +563,7 @@ async function nonLus(req, res, next) {
     const client = await db.query(
       `SELECT COUNT(*)::int AS total
        FROM messages m JOIN conversations c ON c.id = m.conversation_id
-       WHERE c.client_id = $1 AND m.expediteur = 'boutique' AND m.id > c.client_dernier_lu`,
+       WHERE c.client_id = $1 AND c.genre <> 'equipe' AND m.expediteur = 'boutique' AND m.id > c.client_dernier_lu`,
       [req.userId]
     );
     const boutiques = await db.query(
@@ -533,20 +571,104 @@ async function nonLus(req, res, next) {
        FROM messages m
        JOIN conversations c ON c.id = m.conversation_id
        JOIN shops s ON s.id = c.shop_id
-       WHERE m.expediteur = 'client' AND m.id > c.boutique_dernier_lu
+       WHERE c.genre <> 'course' AND m.expediteur = 'client' AND m.id > c.boutique_dernier_lu
          AND (s.owner_id = $1 OR EXISTS (
                SELECT 1 FROM shop_team_members tm WHERE tm.shop_id = s.id AND tm.user_id = $1
              ))
        GROUP BY c.shop_id`,
       [req.userId]
     );
-    res.json({ client: client.rows[0].total, boutiques: boutiques.rows });
+    const livreur = await db.query(
+      `SELECT COUNT(*)::int AS total FROM messages m JOIN conversations c ON c.id = m.conversation_id
+       WHERE (c.genre = 'equipe' AND c.client_id = $1 AND m.expediteur = 'boutique' AND m.id > c.client_dernier_lu)
+          OR (c.genre = 'course' AND c.livreur_id = $1 AND m.expediteur = 'client' AND m.id > c.boutique_dernier_lu)`,
+      [req.userId]
+    );
+    res.json({ client: client.rows[0].total, boutiques: boutiques.rows, livreur: livreur.rows[0].total });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// GET /api/messagerie/livreur — discussions du livreur (boutiques et clients)
+async function listerConversationsLivreur(req, res, next) {
+  try {
+    const result = await db.query(
+      `SELECT c.id, c.shop_id, x.cote,
+              CASE WHEN c.genre = 'equipe' THEN s.nom_boutique ELSE u.prenom || ' · Client' END AS titre,
+              CASE WHEN c.genre = 'equipe' THEN s.logo_url ELSE u.photo_profil_url END AS avatar,
+              lm.contenu AS dernier_contenu, lm.type AS dernier_type, lm.nom_fichier AS dernier_nom_fichier,
+              lm.duree_secondes AS dernier_duree, c.dernier_message_le, lm.expediteur = x.cote AS dernier_est_moi,
+              (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id AND m.expediteur <> x.cote
+                 AND m.id > CASE WHEN x.cote = 'client' THEN c.client_dernier_lu ELSE c.boutique_dernier_lu END)::int AS non_lus
+       FROM conversations c
+       JOIN shops s ON s.id = c.shop_id
+       JOIN users u ON u.id = c.client_id
+       CROSS JOIN LATERAL (SELECT CASE WHEN c.genre = 'equipe' THEN 'client' ELSE 'boutique' END AS cote) x
+       JOIN LATERAL (
+         SELECT contenu, expediteur, type, nom_fichier, duree_secondes FROM messages
+         WHERE conversation_id = c.id
+           AND id > CASE WHEN x.cote = 'client' THEN c.client_masque ELSE c.boutique_masque END
+           AND NOT (CASE WHEN x.cote = 'client' THEN masque_client ELSE masque_boutique END)
+         ORDER BY id DESC LIMIT 1
+       ) lm ON TRUE
+       WHERE c.livreur_id = $1 ORDER BY c.dernier_message_le DESC LIMIT 100`,
+      [req.userId]
+    );
+    res.json(result.rows);
+  } catch (err) {
+    next(err);
+  }
+}
+
+// POST /api/messagerie/livreur/ouvrir
+//   { order_id }               client ou livreur d'une livraison en cours
+//   { shop_id }                livreur vers sa boutique
+//   { shop_id, driver_id }     boutique vers son livreur
+async function ouvrirAvecLivreur(req, res, next) {
+  try {
+    await require('../services/livraisons').preparer();
+    const { order_id: orderId, shop_id: shopId, driver_id: driverId } = req.body;
+    let ligne;
+    let cote;
+    if (isUuid(orderId)) {
+      const r = await db.query(
+        `SELECT o.client_id, d.shop_id, l.user_id AS livreur_id, 'course' AS genre FROM deliveries d
+         JOIN shop_drivers l ON l.id = d.driver_id JOIN orders o ON o.id = d.order_id
+         WHERE d.order_id = $1 AND o.statut NOT IN ('livree', 'annulee') AND (o.client_id = $2 OR l.user_id = $2)`,
+        [orderId, req.userId]
+      );
+      ligne = r.rows[0];
+      cote = ligne && (ligne.client_id === req.userId ? 'client' : 'boutique');
+    } else if (isUuid(shopId)) {
+      const boutiqueVersLivreur = isUuid(driverId);
+      const r = await db.query(
+        `SELECT l.user_id AS client_id, l.shop_id, l.user_id AS livreur_id, 'equipe' AS genre FROM shop_drivers l
+         JOIN shops s ON s.id = l.shop_id
+         WHERE l.shop_id = $1 AND l.actif AND ${boutiqueVersLivreur ? 'l.id = $3 AND s.owner_id = $2' : 'l.user_id = $2'}`,
+        boutiqueVersLivreur ? [shopId, req.userId, driverId] : [shopId, req.userId]
+      );
+      ligne = r.rows[0];
+      cote = boutiqueVersLivreur ? 'boutique' : 'client';
+    }
+    if (!ligne) return res.status(404).json({ error: 'Discussion indisponible.' });
+
+    const c = await db.query(
+      `INSERT INTO conversations (client_id, shop_id, genre, livreur_id) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (client_id, shop_id, genre, (COALESCE(livreur_id, '00000000-0000-0000-0000-000000000000'::uuid))) DO UPDATE SET genre = EXCLUDED.genre
+       RETURNING id`,
+      [ligne.client_id, ligne.shop_id, ligne.genre, ligne.livreur_id]
+    );
+    const conversation = await chargerConversation(c.rows[0].id, req.userId);
+    res.json({ ...decrire(conversation, cote), cote });
   } catch (err) {
     next(err);
   }
 }
 
 module.exports = {
+  listerConversationsLivreur,
+  ouvrirAvecLivreur,
   chargerConversation, estAutorise,
   initialiserMessagerie,
   toucherPresence,

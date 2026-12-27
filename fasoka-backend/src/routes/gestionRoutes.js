@@ -55,10 +55,14 @@ router.post('/conversations/:id/messages/:messageId/supprimer', requireAuth, rou
 router.get('/conversations/:id/profil', requireAuth, route(async (req, res) => {
   const x = await conversationDe(req);
   if (!x) return refus(res, 404, 'Conversation introuvable.');
-  if (x.cote === 'client') return res.json({ shop_id: x.c.shop_id });
-  const u = await db.query(`SELECT prenom, nom, photo_profil_url, created_at FROM users WHERE id = $1`, [x.c.client_id]);
+  const { genre } = x.c;
+  if (x.cote === 'client' && genre === 'boutique') return res.json({ shop_id: x.c.shop_id });
+  if (x.cote === 'client' && genre === 'equipe') return res.json({ shop_id: x.c.shop_id });
+  // La personne en face : le livreur, ou le client
+  const autre = (genre === 'course' && x.cote === 'client') || (genre === 'equipe' && x.cote === 'boutique') ? x.c.livreur_id : x.c.client_id;
+  const u = await db.query(`SELECT prenom, nom, photo_profil_url, created_at FROM users WHERE id = $1`, [autre]);
   // La ville n'est lue que si la base la contient
-  const ville = await db.query(`SELECT to_jsonb(u)->>'ville' AS ville FROM users u WHERE id = $1`, [x.c.client_id]);
+  const ville = await db.query(`SELECT to_jsonb(u)->>'ville' AS ville FROM users u WHERE id = $1`, [autre]);
   res.json({ ...u.rows[0], ville: ville.rows[0]?.ville || null });
 }));
 

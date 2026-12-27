@@ -4,7 +4,7 @@ const { requireAuth, requireShopAccess } = require('../middleware/auth');
 const { recevoirFichier } = require('../middleware/uploadMessagerie');
 const {
   toucherPresence, ouvrirConversation, listerConversationsClient, listerConversationsBoutique,
-  listerMessages, envoyerMessage, envoyerPieceJointe, signalerEcriture, nonLus,
+  listerMessages, envoyerMessage, envoyerPieceJointe, signalerEcriture, nonLus, listerConversationsLivreur, ouvrirAvecLivreur,
 } = require('../controllers/messagerieController');
 
 const router = express.Router();
@@ -40,6 +40,8 @@ const limiteFichiers = rateLimit({
 router.use(requireAuth, toucherPresence, limiteLecture);
 
 router.get('/non-lus', nonLus);
+router.get('/livreur', listerConversationsLivreur);
+router.post('/livreur/ouvrir', ouvrirAvecLivreur);
 router.get('/conversations', listerConversationsClient);
 router.post('/conversations', ouvrirConversation);
 router.get('/conversations/:conversationId/messages', listerMessages);

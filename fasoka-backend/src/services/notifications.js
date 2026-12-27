@@ -73,12 +73,27 @@ const sansBloquer = (fn) => (...args) => fn(...args).catch((e) => console.error(
 
 const notifierMessage = sansBloquer(async (conversationId, expediteur, message) => {
   const { rows } = await db.query(
-    `SELECT c.client_id, c.shop_id, s.nom_boutique, s.logo_url, u.prenom, u.nom
-     FROM conversations c JOIN shops s ON s.id = c.shop_id JOIN users u ON u.id = c.client_id WHERE c.id = $1`,
+    `SELECT c.client_id, c.shop_id, c.genre, c.livreur_id, l.prenom AS livreur_prenom, s.nom_boutique, s.logo_url, u.prenom, u.nom
+     FROM conversations c JOIN shops s ON s.id = c.shop_id JOIN users u ON u.id = c.client_id LEFT JOIN users l ON l.id = c.livreur_id WHERE c.id = $1`,
     [conversationId]
   );
   const c = rows[0];
   if (!c) return;
+  const apercu = message.contenu ? message.contenu.slice(0, 120) : { image: 'Photo', audio: 'Message vocal', video: 'Vidéo' }[message.type] || 'Pièce jointe';
+  const envoyer = (ids, cote, auteurLivreur, coteConversation) => creer(ids, {
+    type: 'message', cote, titre: `Message de ${auteurLivreur}`, texte: apercu,
+    cible: { id: conversationId, titre: auteurLivreur, avatar: null, cote: coteConversation },
+  });
+  if (c.genre === 'equipe') {
+    return expediteur === 'client'
+      ? envoyer(await vendeurs(c.shop_id), 'boutique', `${c.livreur_prenom} · Livreur`, 'boutique')
+      : envoyer([c.livreur_id], 'livreur', c.nom_boutique, 'client');
+  }
+  if (c.genre === 'course') {
+    return expediteur === 'client'
+      ? envoyer([c.livreur_id], 'livreur', `${c.prenom} · Client`, 'boutique')
+      : envoyer([c.client_id], 'client', `${c.livreur_prenom} · Livreur`, 'client');
+  }
   const versClient = expediteur === 'boutique';
   const auteur = versClient ? c.nom_boutique : `${c.prenom} ${c.nom}`;
   const types = { image: 'Photo', audio: 'Message vocal', video: 'Vidéo' };

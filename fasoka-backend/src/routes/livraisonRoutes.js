@@ -90,7 +90,7 @@ router.post('/boutiques/:shopId/commandes/:orderId', boutique(async (req, res) =
 // ---- Livreur : il n'accède qu'à ses propres livraisons
 router.get('/moi', requireAuth, route(async (req, res) => {
   const [boutiques, enCours, faites] = await Promise.all([
-    db.query(`SELECT l.id, l.actif, l.disponible, s.nom_boutique, s.ville FROM shop_drivers l JOIN shops s ON s.id = l.shop_id
+    db.query(`SELECT l.id, l.actif, l.disponible, l.shop_id, s.nom_boutique, s.ville FROM shop_drivers l JOIN shops s ON s.id = l.shop_id
               WHERE l.user_id = $1 ORDER BY l.created_at`, [req.userId]),
     // Coordonnées du client visibles uniquement pendant la livraison
     db.query(`SELECT o.id, o.statut, o.montant_total, o.adresse_livraison, o.note_client, o.position_lat, o.position_lng, d.partie_le,
