@@ -18,6 +18,7 @@ import { MessagerieProvider } from './src/context/MessagerieContext';
 import { CommandesProvider } from './src/context/CommandesContext';
 import { NotificationsProvider, useNotifications } from './src/context/NotificationsContext';
 import EspaceLivreurScreen from './src/screens/livreur/EspaceLivreurScreen';
+import MiseAJourApk from './src/components/MiseAJourApk';
 import EcranChargement from './src/components/EcranChargement';
 import BandeauMiseAJour from './src/components/BandeauMiseAJour';
 import ShopCreationScreen from './src/screens/boutique/ShopCreationScreen';
@@ -115,6 +116,7 @@ export default function App() {
               <NavigationContainer>
                 <StatusBar style="light" backgroundColor={COLORS.noir} />
                 <BandeauMiseAJour />
+                <MiseAJourApk />
                 <RacineApp />
               </NavigationContainer>
               </CommandesProvider>

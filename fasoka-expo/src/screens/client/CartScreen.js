@@ -7,6 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { COLORS } from '../../theme/colors';
 import { OMBRE } from '../../theme/ombre';
 import { ApiClient, ApiException } from '../../api/apiClient';
+import * as Location from 'expo-location';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import ModaleConfirmation from '../../components/ModaleConfirmation';
@@ -39,6 +40,23 @@ export default function CartScreen({ navigation, route }) {
 
   const [mode, setMode] = useState('retrait');
   const [adresse, setAdresse] = useState('');
+  const [position, setPosition] = useState(null);
+  const [recherche, setRecherche] = useState(false);
+
+  async function localiser() {
+    setErreur(null);
+    setRecherche(true);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') return setErreur('Autorisez la localisation pour partager votre position.');
+      const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      setPosition({ latitude: coords.latitude, longitude: coords.longitude });
+    } catch (e) {
+      setErreur('Position introuvable. Activez la localisation de l’appareil.');
+    } finally {
+      setRecherche(false);
+    }
+  }
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState(null);
   const [confirmation, setConfirmation] = useState(null); // commande envoyée
@@ -69,7 +87,10 @@ export default function CartScreen({ navigation, route }) {
         operateur: 'especes',
         items: items.map((i) => ({ product_id: i.product.id, quantite: i.qte })),
       };
-      if (mode === 'livraison_vendeur') corps.adresse_livraison = adresse.trim();
+      if (mode === 'livraison_vendeur') {
+        corps.adresse_livraison = adresse.trim();
+        if (position) corps.position = position;
+      }
       const donnees = await ApiClient.post('/orders', corps);
       if (mode === 'livraison_vendeur' && cleAdresse) AsyncStorage.setItem(cleAdresse, adresse.trim()).catch(() => {});
       setConfirmation({ id: donnees.order.id, montant: Number(donnees.order.montant_total) || total, boutique: nomBoutique, mode });
@@ -208,6 +229,11 @@ export default function CartScreen({ navigation, route }) {
       })}
       {mode === 'livraison_vendeur' ? (
         <View style={{ marginTop: 10 }}>
+          <TouchableOpacity onPress={localiser} disabled={recherche} accessibilityRole="button"
+            style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: position ? '#E3F4E8' : COLORS.fond, borderRadius: 14, padding: 12, marginBottom: 10 }}>
+            {recherche ? <ActivityIndicator color={COLORS.marine} /> : <Ionicons name={position ? 'checkmark-circle' : 'locate'} size={18} color={COLORS.marine} />}
+            <Text style={{ fontWeight: '800', color: COLORS.marine }}>{position ? 'Position ajoutée' : 'Utiliser ma position'}</Text>
+          </TouchableOpacity>
           <Text style={styles.etiquette}>Adresse de livraison *</Text>
           <TextInput
             style={[styles.champ, { minHeight: 70 }]}

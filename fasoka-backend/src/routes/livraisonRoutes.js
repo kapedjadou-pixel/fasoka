@@ -91,7 +91,7 @@ router.get('/moi', requireAuth, route(async (req, res) => {
     db.query(`SELECT l.id, l.actif, l.disponible, s.nom_boutique, s.ville FROM shop_drivers l JOIN shops s ON s.id = l.shop_id
               WHERE l.user_id = $1 ORDER BY l.created_at`, [req.userId]),
     // Coordonnées du client visibles uniquement pendant la livraison
-    db.query(`SELECT o.id, o.statut, o.montant_total, o.adresse_livraison, o.note_client, d.partie_le,
+    db.query(`SELECT o.id, o.statut, o.montant_total, o.adresse_livraison, o.note_client, o.position_lat, o.position_lng, d.partie_le,
                      s.nom_boutique, s.adresse AS boutique_adresse, s.ville AS boutique_ville,
                      u.prenom, u.nom, u.telephone,
                      (SELECT string_agg(oi.quantite || ' × ' || p.nom, ', ') FROM order_items oi JOIN products p ON p.id = oi.product_id WHERE oi.order_id = o.id) AS articles

@@ -1,5 +1,5 @@
 const db = require('../config/database');
-const { suivreStatut } = require('../services/livraisons');
+const { suivreStatut, preparer } = require('../services/livraisons');
 const { notifierNouvelleCommande, notifierStatut } = require('../services/notifications');
 const { isUuid } = require('../middleware/auth');
 const { notifierChangementStatut } = require('../services/commandeNotifications');
@@ -210,6 +210,14 @@ async function createOrder(req, res, next) {
     );
 
     await client.query('COMMIT');
+    // Position du client (facultative) : son échec ne doit pas annuler la commande
+    const { latitude, longitude } = req.body.position || {};
+    if (modeLivraison === 'livraison_vendeur' && Number.isFinite(latitude) && Number.isFinite(longitude)
+        && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180) {
+      await preparer()
+        .then(() => db.query(`UPDATE orders SET position_lat = $1, position_lng = $2 WHERE id = $3`, [latitude, longitude, order.id]))
+        .catch((e) => console.error('Position non enregistrée :', e.message));
+    }
     notifierNouvelleCommande(order.id);
     res.status(201).json({ order, transaction: transactionResult.rows[0] });
   } catch (err) {

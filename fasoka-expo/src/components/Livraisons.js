@@ -20,7 +20,7 @@ export function GestionLivreurs({ shopId }) {
     charger();
   }
 
-  if (!d) return null; // réservé au propriétaire
+  if (!d) return <Text style={styles.texte}>Chargement… (page réservée au propriétaire de la boutique)</Text>;
   const actifs = d.livreurs.filter((l) => l.actif);
 
   return (

@@ -112,7 +112,7 @@ router.post('/compte/supprimer', requireAuth, route(async (req, res) => {
     await client.query('BEGIN');
     await client.query(`UPDATE products SET actif = FALSE, suspendu = FALSE WHERE shop_id IN (${MES_BOUTIQUES})`, [req.userId]);
     await client.query(`UPDATE shops SET nom_boutique = 'Boutique supprimée', description = NULL, logo_url = NULL WHERE owner_id = $1`, [req.userId]);
-    await client.query(`UPDATE orders SET adresse_livraison = NULL, note_client = NULL WHERE client_id = $1`, [req.userId]);
+    await client.query(`UPDATE orders SET adresse_livraison = NULL, note_client = NULL, position_lat = NULL, position_lng = NULL WHERE client_id = $1`, [req.userId]);
     for (const table of ['favorites', 'shop_team_members', 'shop_drivers']) await client.query(`DELETE FROM ${table} WHERE user_id = $1`, [req.userId]);
     await client.query(
       `UPDATE users SET nom = 'supprimé', prenom = 'Compte', email = 'supprime-' || id || '@compte.invalid', telephone = NULL, photo_profil_url = NULL,

@@ -10,6 +10,7 @@ import { useSpace } from '../../context/SpaceContext';
 import { useAuth } from '../../context/AuthContext';
 import { useMessagerie } from '../../context/MessagerieContext';
 import useRetourEnArriere from '../../hooks/useRetourEnArriere';
+import { GestionLivreurs } from '../../components/Livraisons';
 import { STATUTS_COMMANDE } from '../../config/statuts';
 import { horodatageListe } from '../../components/messagerie/formatage';
 import SelecteurPeriode from '../../components/dashboard/SelecteurPeriode';
@@ -92,6 +93,16 @@ export default function BoutiqueDashboardScreen({ navigation }) {
   // Chiffres à jour à chaque retour sur l'onglet
   useEffect(() => navigation.addListener('focus', () => charger(periodeRef.current)), [navigation, charger]);
 
+  if (vue === 'livreurs') {
+    return (
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 120, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
+        <TouchableOpacity onPress={() => setVue('tableau')} style={{ paddingVertical: 6 }} accessibilityRole="button">
+          <Text style={{ fontWeight: '800', color: COLORS.marine }}>‹ Tableau de bord</Text>
+        </TouchableOpacity>
+        <GestionLivreurs shopId={maBoutique.id} />
+      </ScrollView>
+    );
+  }
   if (vue === 'boutique') return <MaBoutiqueScreen onRetour={() => setVue('tableau')} />;
 
   if (!maBoutique) {
@@ -151,6 +162,10 @@ export default function BoutiqueDashboardScreen({ navigation }) {
     {
       cle: 'boutique', icone: 'storefront', titre: 'Gérer la boutique', sousTitre: 'Nom, description, ville et adresse',
       couleur: COLORS.noir, fond: '#EFECE4', onPress: () => setVue('boutique'),
+    },
+    {
+      cle: 'livreurs', icone: 'bicycle', titre: 'Mes livreurs', sousTitre: 'Inviter et suivre les livraisons',
+      couleur: COLORS.marine, fond: '#E8ECF7', onPress: () => setVue('livreurs'),
     },
   ];
 

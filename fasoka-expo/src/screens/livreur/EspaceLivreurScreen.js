@@ -83,7 +83,7 @@ export default function EspaceLivreurScreen({ onSelectClient, onSelectBoutique }
             <Text style={styles.texte}>Adresse : {l.adresse_livraison}</Text>
             {l.note_client ? <Text style={styles.texte}>Note : {l.note_client}</Text> : null}
             <View style={styles.rangee}>
-              <Bouton libelle="Itinéraire" icone="navigate" onPress={() => itineraire(l.adresse_livraison)} />
+              <Bouton libelle="Itinéraire" icone="navigate" onPress={() => itineraire(l.position_lat != null ? `${l.position_lat},${l.position_lng}` : l.adresse_livraison)} />
               {l.telephone ? <Bouton libelle="Appeler" icone="call" onPress={() => Linking.openURL(`tel:${l.telephone}`)} /> : null}
             </View>
             {l.partie_le ? (

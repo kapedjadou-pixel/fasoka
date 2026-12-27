@@ -29,7 +29,9 @@ function preparer() {
         essais INTEGER NOT NULL DEFAULT 0,
         partie_le TIMESTAMP,
         created_at TIMESTAMP DEFAULT NOW()
-      );`).catch((e) => { pret = null; throw e; });
+      );
+      ALTER TABLE orders ADD COLUMN IF NOT EXISTS position_lat DOUBLE PRECISION;
+      ALTER TABLE orders ADD COLUMN IF NOT EXISTS position_lng DOUBLE PRECISION;`).catch((e) => { pret = null; throw e; });
   }
   return pret;
 }
