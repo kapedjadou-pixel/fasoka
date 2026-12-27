@@ -17,6 +17,7 @@ function initialiser() {
         created_at TIMESTAMPTZ DEFAULT NOW()
       );
       CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, id DESC);
+      ALTER TABLE notifications ADD COLUMN IF NOT EXISTS archivee BOOLEAN NOT NULL DEFAULT FALSE;
       CREATE TABLE IF NOT EXISTS push_tokens (
         token TEXT PRIMARY KEY,
         user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE

@@ -72,10 +72,13 @@ export function NotificationsProvider({ children }) {
     return () => { reception.remove(); reponse.remove(); };
   }, [user]);
 
+  // Archiver, désarchiver ou supprimer ; l'erreur remonte à la fenêtre
+  const gerer = (ids, action) => ApiClient.post('/notifications/gerer', { ids, action }).then(charger);
+
   const toutLire = () => ApiClient.post('/notifications/lues', {}).then(charger).catch(() => {});
 
   return (
-    <Contexte.Provider value={{ ...etat, cible, charger, ouvrir, toutLire, consommer: () => setCible(null) }}>
+    <Contexte.Provider value={{ ...etat, cible, charger, ouvrir, toutLire, gerer, consommer: () => setCible(null) }}>
       {children}
     </Contexte.Provider>
   );

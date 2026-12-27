@@ -10,11 +10,29 @@ const route = (fn) => async (req, res, next) => {
 const jetonValide = (t) => typeof t === 'string' && /^Expo(nent)?PushToken\[.+\]$/.test(t);
 
 router.get('/', requireAuth, route(async (req, res) => {
-  const [liste, compte] = await Promise.all([
-    db.query(`SELECT id, type, cote, titre, texte, cible, lu, created_at FROM notifications WHERE user_id = $1 ORDER BY id DESC LIMIT 50`, [req.userId]),
-    db.query(`SELECT COUNT(*)::int AS n FROM notifications WHERE user_id = $1 AND NOT lu`, [req.userId]),
+  const lire = (archivee) => db.query(
+    `SELECT id, type, cote, titre, texte, cible, lu, created_at FROM notifications WHERE user_id = $1 AND archivee = $2 ORDER BY id DESC LIMIT 50`,
+    [req.userId, archivee]
+  );
+  const [liste, archivees, compte] = await Promise.all([
+    lire(false),
+    lire(true),
+    db.query(`SELECT COUNT(*)::int AS n FROM notifications WHERE user_id = $1 AND NOT lu AND NOT archivee`, [req.userId]),
   ]);
-  res.json({ notifications: liste.rows, non_lues: compte.rows[0].n });
+  res.json({ notifications: liste.rows, archivees: archivees.rows, non_lues: compte.rows[0].n });
+}));
+
+// Archiver, désarchiver ou supprimer une sélection (uniquement ses propres notifications)
+router.post('/gerer', requireAuth, route(async (req, res) => {
+  const { action } = req.body;
+  const ids = (Array.isArray(req.body.ids) ? req.body.ids : []).map(String).filter((i) => /^\d{1,18}$/.test(i)).slice(0, 200);
+  if (!ids.length || !['archiver', 'desarchiver', 'supprimer'].includes(action)) {
+    return res.status(400).json({ error: 'Action impossible.' });
+  }
+  const filtre = `WHERE user_id = $1 AND id = ANY($2::bigint[])`;
+  if (action === 'supprimer') await db.query(`DELETE FROM notifications ${filtre}`, [req.userId, ids]);
+  else await db.query(`UPDATE notifications SET archivee = $3 ${filtre}`, [req.userId, ids, action === 'archiver']);
+  res.json({ ok: true });
 }));
 
 router.post('/lues', requireAuth, route(async (req, res) => {
