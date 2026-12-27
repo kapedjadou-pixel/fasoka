@@ -35,7 +35,11 @@ function preparer() {
       ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS ville_livreur VARCHAR(80);
       ALTER TABLE users ADD COLUMN IF NOT EXISTS date_naissance DATE;
-      ALTER TABLE users ADD COLUMN IF NOT EXISTS moyen_transport VARCHAR(10);`).catch((e) => { pret = null; throw e; });
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS moyen_transport VARCHAR(10);
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS est_livreur BOOLEAN NOT NULL DEFAULT FALSE;
+      ALTER TABLE shops ADD COLUMN IF NOT EXISTS recherche_livreur BOOLEAN NOT NULL DEFAULT FALSE;
+      ALTER TABLE shop_drivers ADD COLUMN IF NOT EXISTS boutique_ok BOOLEAN NOT NULL DEFAULT TRUE;
+      ALTER TABLE shop_drivers ADD COLUMN IF NOT EXISTS candidature BOOLEAN NOT NULL DEFAULT FALSE;`).catch((e) => { pret = null; throw e; });
   }
   return pret;
 }

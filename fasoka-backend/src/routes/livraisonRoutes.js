@@ -28,26 +28,31 @@ const boutique = (fn) => [requireAuth, (req, res, next) => { req.suite = () => r
 // ---- Boutique
 router.get('/boutiques/:shopId', boutique(async (req, res) => {
   const [livreurs, livraisons] = await Promise.all([
-    db.query(`SELECT l.id, l.actif, l.disponible, u.prenom, u.nom, u.photo_profil_url, u.telephone, u.bio, u.ville_livreur AS ville,
+    db.query(`SELECT l.id, l.actif, l.disponible, l.boutique_ok, l.candidature, u.prenom, u.nom, u.photo_profil_url, u.telephone, u.bio, u.ville_livreur AS ville,
               u.moyen_transport, to_char(u.date_naissance, 'DD/MM/YYYY') AS date_naissance, (${L.CHARGE})::int AS en_cours
               FROM shop_drivers l JOIN users u ON u.id = l.user_id WHERE l.shop_id = $1 ORDER BY l.created_at`, [req.params.shopId]),
     db.query(`SELECT d.order_id, d.driver_id, d.partie_le, o.statut FROM deliveries d JOIN orders o ON o.id = d.order_id
               WHERE d.shop_id = $1 AND ${EN_COURS} ORDER BY d.created_at`, [req.params.shopId]),
   ]);
-  const fiches = livreurs.rows.map((l) => (l.actif ? l : { id: l.id, actif: false, prenom: l.prenom, nom: l.nom, en_cours: 0 }));
-  res.json({ livreurs: fiches, livraisons: livraisons.rows, max: L.MAX_LIVREURS, capacite: L.MAX_EN_COURS });
+  const fiches = livreurs.rows.map((l) => {
+    if (l.actif) return l;
+    if (l.candidature) return { ...l, date_naissance: null };
+    return { id: l.id, actif: false, boutique_ok: true, prenom: l.prenom, nom: l.nom, en_cours: 0 };
+  });
+  const r = await db.query(`SELECT recherche_livreur FROM shops WHERE id = $1`, [req.params.shopId]);
+  res.json({ recherche: r.rows[0].recherche_livreur, livreurs: fiches, livraisons: livraisons.rows, max: L.MAX_LIVREURS, capacite: L.MAX_EN_COURS });
 }));
 
 router.post('/boutiques/:shopId', boutique(async (req, res) => {
   const identifiant = String(req.body.identifiant || '').trim().toLowerCase();
   if (!identifiant) return refus(res, 400, 'Saisis l’e-mail ou le téléphone du livreur.');
-  const nb = await db.query(`SELECT COUNT(*)::int AS n FROM shop_drivers WHERE shop_id = $1`, [req.params.shopId]);
+  const nb = await db.query(`SELECT COUNT(*)::int AS n FROM shop_drivers WHERE shop_id = $1 AND boutique_ok`, [req.params.shopId]);
   if (nb.rows[0].n >= L.MAX_LIVREURS) return refus(res, 409, `Maximum ${L.MAX_LIVREURS} livreurs.`);
   const u = await db.query(`SELECT id FROM users WHERE (lower(email) = $1 OR telephone = $1) AND supprime_le IS NULL`, [identifiant]);
   if (!u.rows[0]) return refus(res, 404, 'Aucun compte FASOKA avec cet identifiant.');
   if (u.rows[0].id === req.userId) return refus(res, 400, 'Utilise un autre compte que le tien.');
   const r = await db.query(
-    `INSERT INTO shop_drivers (shop_id, user_id) VALUES ($1, $2) ON CONFLICT (shop_id, user_id) DO NOTHING`,
+    `INSERT INTO shop_drivers (shop_id, user_id) VALUES ($1, $2) ON CONFLICT (shop_id, user_id) DO UPDATE SET boutique_ok = TRUE WHERE NOT shop_drivers.boutique_ok`,
     [req.params.shopId, u.rows[0].id]
   );
   if (!r.rowCount) return refus(res, 409, 'Ce livreur est déjà ajouté.');
@@ -90,7 +95,7 @@ router.post('/boutiques/:shopId/commandes/:orderId', boutique(async (req, res) =
 // ---- Livreur : il n'accède qu'à ses propres livraisons
 router.get('/moi', requireAuth, route(async (req, res) => {
   const [boutiques, enCours, faites] = await Promise.all([
-    db.query(`SELECT l.id, l.actif, l.disponible, l.shop_id, s.nom_boutique, s.ville FROM shop_drivers l JOIN shops s ON s.id = l.shop_id
+    db.query(`SELECT l.id, l.actif, l.disponible, l.boutique_ok, l.candidature, l.shop_id, s.nom_boutique, s.ville FROM shop_drivers l JOIN shops s ON s.id = l.shop_id
               WHERE l.user_id = $1 ORDER BY l.created_at`, [req.userId]),
     // Coordonnées du client visibles uniquement pendant la livraison
     db.query(`SELECT o.id, o.statut, o.montant_total, o.adresse_livraison, o.note_client, o.position_lat, o.position_lng, d.partie_le,
@@ -103,7 +108,8 @@ router.get('/moi', requireAuth, route(async (req, res) => {
     db.query(`SELECT COUNT(*)::int AS n FROM deliveries d JOIN shop_drivers l ON l.id = d.driver_id JOIN orders o ON o.id = d.order_id
               WHERE l.user_id = $1 AND o.statut = 'livree'`, [req.userId]),
   ]);
-  res.json({ boutiques: boutiques.rows, livraisons: enCours.rows, livrees: faites.rows[0].n });
+  const moi = await db.query(`SELECT est_livreur FROM users WHERE id = $1`, [req.userId]);
+  res.json({ est_livreur: moi.rows[0].est_livreur || boutiques.rows.length > 0, boutiques: boutiques.rows, livraisons: enCours.rows, livrees: faites.rows[0].n });
 }));
 
 router.post('/moi/boutiques/:driverId', requireAuth, route(async (req, res) => {
@@ -111,7 +117,7 @@ router.post('/moi/boutiques/:driverId', requireAuth, route(async (req, res) => {
   const args = [req.params.driverId, req.userId];
   let r;
   if (accepter === false) r = await db.query(`DELETE FROM shop_drivers WHERE id = $1 AND user_id = $2 RETURNING shop_id`, args);
-  else if (accepter === true) r = await db.query(`UPDATE shop_drivers SET actif = TRUE WHERE id = $1 AND user_id = $2 RETURNING shop_id`, args);
+  else if (accepter === true) r = await db.query(`UPDATE shop_drivers SET actif = TRUE WHERE id = $1 AND user_id = $2 AND boutique_ok RETURNING shop_id`, args);
   else r = await db.query(`UPDATE shop_drivers SET disponible = $3 WHERE id = $1 AND user_id = $2 RETURNING shop_id`, [...args, Boolean(disponible)]);
   if (!r.rows[0]) return refus(res, 404, 'Introuvable.');
   await L.attribuer(r.rows[0].shop_id);
@@ -160,6 +166,75 @@ router.patch('/moi/profil', requireAuth, route(async (req, res) => {
     [req.userId, texte(req.body.bio, 300), texte(req.body.ville, 80), naissance, transport]
   );
   res.json((await db.query(PROFIL, [req.userId])).rows[0]);
+}));
+
+// ---- Devenir livreur et candidater
+router.post('/devenir', requireAuth, route(async (req, res) => {
+  const u = await db.query(`SELECT prenom, nom, telephone, photo_profil_url, ville_livreur, moyen_transport FROM users WHERE id = $1`, [req.userId]);
+  if (Object.values(u.rows[0]).some((v) => !v)) {
+    return refus(res, 400, 'Ajoute ta photo, ton prénom, ton nom, ton téléphone, ta ville et ton moyen de transport.');
+  }
+  await db.query(`UPDATE users SET est_livreur = TRUE WHERE id = $1`, [req.userId]);
+  res.json({ ok: true });
+}));
+
+router.get('/recherche', requireAuth, route(async (req, res) => {
+  const ville = String(req.query.ville || '').trim().slice(0, 80).replace(/[%_\\]/g, '');
+  const r = await db.query(
+    `SELECT s.id, s.nom_boutique, s.ville, s.logo_url FROM shops s
+     WHERE s.recherche_livreur AND s.owner_id <> $1 AND COALESCE(s.ville, '') ILIKE $2
+       AND NOT EXISTS (SELECT 1 FROM shop_drivers l WHERE l.shop_id = s.id AND l.user_id = $1)
+     ORDER BY s.nom_boutique LIMIT 30`,
+    [req.userId, `%${ville}%`]
+  );
+  res.json(r.rows);
+}));
+
+router.post('/candidatures', requireAuth, route(async (req, res) => {
+  const { shop_id: shopId } = req.body;
+  if (!uuid(shopId)) return refus(res, 404, 'Boutique introuvable.');
+  const u = await db.query(`SELECT prenom, est_livreur FROM users WHERE id = $1`, [req.userId]);
+  if (!u.rows[0].est_livreur) return refus(res, 403, 'Crée d’abord ton profil livreur.');
+  const attente = await db.query(`SELECT COUNT(*)::int AS n FROM shop_drivers WHERE user_id = $1 AND candidature AND NOT actif`, [req.userId]);
+  if (attente.rows[0].n >= 5) return refus(res, 429, 'Tu as déjà 5 candidatures en attente.');
+  const s = await db.query(`SELECT owner_id FROM shops WHERE id = $1 AND recherche_livreur AND owner_id <> $2`, [shopId, req.userId]);
+  if (!s.rows[0]) return refus(res, 404, 'Cette boutique ne recherche pas de livreur.');
+  const r = await db.query(
+    `INSERT INTO shop_drivers (shop_id, user_id, boutique_ok, candidature) VALUES ($1, $2, FALSE, TRUE) ON CONFLICT (shop_id, user_id) DO NOTHING`,
+    [shopId, req.userId]
+  );
+  if (r.rowCount) {
+    notifier([s.rows[0].owner_id], {
+      type: 'livraison', cote: 'boutique', titre: 'Candidature livreur',
+      texte: `${u.rows[0].prenom} souhaite livrer pour votre boutique.`, cible: { id: shopId },
+    });
+  }
+  res.status(201).json({ ok: true });
+}));
+
+router.patch('/boutiques/:shopId', boutique(async (req, res) => {
+  await db.query(`UPDATE shops SET recherche_livreur = $2 WHERE id = $1`, [req.params.shopId, Boolean(req.body.recherche)]);
+  res.json({ ok: true });
+}));
+
+router.post('/boutiques/:shopId/candidatures/:driverId', boutique(async (req, res) => {
+  const args = [req.params.driverId, req.params.shopId];
+  let r;
+  if (req.body.accepter) {
+    const nb = await db.query(`SELECT COUNT(*)::int AS n FROM shop_drivers WHERE shop_id = $1 AND boutique_ok`, [req.params.shopId]);
+    if (nb.rows[0].n >= L.MAX_LIVREURS) return refus(res, 409, `Maximum ${L.MAX_LIVREURS} livreurs.`);
+    r = await db.query(`UPDATE shop_drivers SET boutique_ok = TRUE WHERE id = $1 AND shop_id = $2 AND NOT boutique_ok RETURNING user_id`, args);
+  } else {
+    r = await db.query(`DELETE FROM shop_drivers WHERE id = $1 AND shop_id = $2 AND NOT actif RETURNING user_id`, args);
+  }
+  if (!r.rows[0]) return refus(res, 404, 'Candidature introuvable.');
+  const s = await db.query(`SELECT nom_boutique FROM shops WHERE id = $1`, [req.params.shopId]);
+  notifier([r.rows[0].user_id], {
+    type: 'livraison', cote: 'livreur', titre: req.body.accepter ? 'Candidature acceptée' : 'Candidature refusée',
+    texte: req.body.accepter ? `${s.rows[0].nom_boutique} vous accepte. Confirmez pour commencer.` : `${s.rows[0].nom_boutique} n’a pas retenu votre candidature.`,
+    cible: { id: req.params.shopId },
+  });
+  res.json({ ok: true });
 }));
 
 async function maLivraison(req) {

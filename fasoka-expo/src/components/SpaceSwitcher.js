@@ -16,9 +16,9 @@ export default function SpaceSwitcher({ onSelectClient, onSelectBoutique, declen
   const [ouvert, setOuvert] = useState(false);
   const { ouvrir } = useNotifications();
   const [livreur, setLivreur] = useState(false);
-  // L'option n'apparaît que si une boutique t'a ajouté comme livreur
+  // « Devenir livreur » tant que l'espace livreur n'est pas créé
   useEffect(() => {
-    if (ouvert) ApiClient.get('/livraisons/moi').then((r) => setLivreur(r.boutiques.length > 0)).catch(() => {});
+    if (ouvert) ApiClient.get('/livraisons/moi').then((r) => setLivreur(r.est_livreur)).catch(() => {});
   }, [ouvert]);
 
   return (
@@ -42,12 +42,10 @@ export default function SpaceSwitcher({ onSelectClient, onSelectBoutique, declen
               <Ionicons name={aUneBoutique ? 'storefront-outline' : 'add-circle-outline'} size={18} color={COLORS.noir} />
               <Text style={styles.optionTexte}>{aUneBoutique ? 'Espace Boutique' : 'Créer ma boutique'}</Text>
             </TouchableOpacity>
-            {livreur ? (
               <TouchableOpacity style={styles.option} onPress={() => { setOuvert(false); ouvrir({ cote: 'livreur' }); }}>
                 <Ionicons name="bicycle-outline" size={18} color={COLORS.noir} />
-                <Text style={styles.optionTexte}>Espace Livreur</Text>
+                <Text style={styles.optionTexte}>{livreur ? 'Espace Livreur' : 'Devenir livreur'}</Text>
               </TouchableOpacity>
-            ) : null}
           </View>
         </TouchableOpacity>
       </Modal>

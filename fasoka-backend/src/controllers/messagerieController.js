@@ -168,7 +168,7 @@ async function peutEcrire(c) {
   if (c.genre === 'boutique') return true;
   await require('../services/livraisons').preparer();
   const r = c.genre === 'equipe'
-    ? await db.query(`SELECT 1 FROM shop_drivers WHERE shop_id = $1 AND user_id = $2 AND actif`, [c.shop_id, c.livreur_id])
+    ? await db.query(`SELECT 1 FROM shop_drivers WHERE shop_id = $1 AND user_id = $2`, [c.shop_id, c.livreur_id])
     : await db.query(
       `SELECT 1 FROM deliveries d JOIN shop_drivers l ON l.id = d.driver_id JOIN orders o ON o.id = d.order_id
        WHERE d.shop_id = $1 AND l.user_id = $2 AND o.client_id = $3 AND o.statut NOT IN ('livree', 'annulee') LIMIT 1`,
@@ -176,7 +176,7 @@ async function peutEcrire(c) {
     );
   return r.rowCount > 0;
 }
-const FERME = 'Discussion fermée : la livraison est terminée.';
+const FERME = 'Discussion fermée.';
 
 // Titre et photo affichés : le client voit la boutique, la boutique voit le client
 function decrire(conversation, cote) {
@@ -645,7 +645,7 @@ async function ouvrirAvecLivreur(req, res, next) {
       const r = await db.query(
         `SELECT l.user_id AS client_id, l.shop_id, l.user_id AS livreur_id, 'equipe' AS genre FROM shop_drivers l
          JOIN shops s ON s.id = l.shop_id
-         WHERE l.shop_id = $1 AND l.actif AND ${boutiqueVersLivreur ? 'l.id = $3 AND s.owner_id = $2' : 'l.user_id = $2'}`,
+         WHERE l.shop_id = $1 AND ${boutiqueVersLivreur ? 'l.id = $3 AND s.owner_id = $2' : 'l.user_id = $2'}`,
         boutiqueVersLivreur ? [shopId, req.userId, driverId] : [shopId, req.userId]
       );
       ligne = r.rows[0];

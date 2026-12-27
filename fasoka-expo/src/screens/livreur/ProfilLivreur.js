@@ -11,7 +11,8 @@ import { Bouton, styles } from './commun';
 const TRANSPORTS = [['moto', 'Moto'], ['velo', 'Vélo'], ['voiture', 'Voiture']];
 const CHAMPS = [['prenom', 'Prénom'], ['nom', 'Nom'], ['telephone', 'Téléphone'], ['ville', 'Ville'], ['bio', 'Bio']];
 
-export default function ProfilLivreur() {
+// `onCree` : présent à l'inscription (« Devenir livreur »)
+export default function ProfilLivreur({ onCree }) {
   const { user, mettreAJourUtilisateur } = useAuth();
   const [p, setP] = useState(null);
   const [message, setMessage] = useState(null);
@@ -39,6 +40,10 @@ export default function ProfilLivreur() {
       const compte = await ApiClient.patch('/account/profile', { prenom: p.prenom, nom: p.nom, telephone: p.telephone || '' });
       await mettreAJourUtilisateur(compte);
       setP(await ApiClient.patch('/livraisons/moi/profil', p));
+      if (onCree) {
+        await ApiClient.post('/livraisons/devenir', {});
+        return onCree();
+      }
       setMessage('Profil enregistré.');
     } catch (e) { erreur(e); } finally { setEnvoi(false); }
   }
@@ -64,7 +69,7 @@ export default function ProfilLivreur() {
           <View style={styles.rang}>
             {TRANSPORTS.map(([cle, libelle]) => <Bouton key={cle} libelle={libelle} fort={p.moyen_transport === cle} onPress={() => changer('moyen_transport', cle)} />)}
           </View>
-          <Bouton libelle={envoi ? 'Enregistrement…' : 'Enregistrer'} fort inactif={envoi} onPress={enregistrer} />
+          <Bouton libelle={envoi ? 'Enregistrement…' : onCree ? 'Créer mon espace livreur' : 'Enregistrer'} fort inactif={envoi} onPress={enregistrer} />
         </View>
       ) : null}
     </ScrollView>

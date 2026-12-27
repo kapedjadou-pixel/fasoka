@@ -118,10 +118,15 @@ export function BarreOnglets({ state, descriptors, navigation, insets, onSelectC
   useEffect(() => {
     if (!cible || cible.cote !== espace) return;
     if (espace === 'livreur') {
-      const invitation = String(cible.titre || '').startsWith('Invitation');
-      navigation.navigate(cible.type === 'message' ? 'Messages' : invitation ? 'LivreurAccueil' : 'Courses');
+      if (cible.type === 'message') {
+        navigation.navigate('Messages', { ouvrirConversation: { conversation: cible.cible, cle: cible.cle } });
+      } else {
+        navigation.navigate(/^(Invitation|Candidature)/.test(cible.titre || '') ? 'LivreurAccueil' : 'Courses');
+      }
     } else if (cible.type === 'message') {
       navigation.navigate('Messages', { ouvrirConversation: { conversation: cible.cible, cle: cible.cle } });
+    } else if (cible.type === 'livraison') {
+      navigation.navigate('Tableau de bord');
     } else {
       navigation.navigate(espace === 'client' ? 'Historique' : 'Commandes', { ouvrir: cible.cible.id, cle: cible.cle });
     }

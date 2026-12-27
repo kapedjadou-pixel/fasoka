@@ -120,7 +120,7 @@ router.post('/compte/supprimer', requireAuth, route(async (req, res) => {
     for (const table of ['favorites', 'shop_team_members', 'shop_drivers']) await client.query(`DELETE FROM ${table} WHERE user_id = $1`, [req.userId]);
     await client.query(
       `UPDATE users SET nom = 'supprimé', prenom = 'Compte', email = 'supprime-' || id || '@compte.invalid', telephone = NULL, photo_profil_url = NULL,
-       google_id = NULL, bio = NULL, ville_livreur = NULL, date_naissance = NULL, moyen_transport = NULL, code_confirmation = NULL, mot_de_passe_hash = $2, supprime_le = NOW() WHERE id = $1`,
+       google_id = NULL, bio = NULL, ville_livreur = NULL, date_naissance = NULL, moyen_transport = NULL, est_livreur = FALSE, code_confirmation = NULL, mot_de_passe_hash = $2, supprime_le = NOW() WHERE id = $1`,
       [req.userId, secret]
     );
     await client.query('COMMIT');

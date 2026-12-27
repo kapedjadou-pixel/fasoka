@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
+import { View, Text, TextInput, Pressable, Switch, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ApiClient, ApiException } from '../api/apiClient';
 import Avatar from './messagerie/Avatar';
@@ -28,17 +28,29 @@ export function GestionLivreurs({ shopId }) {
 
   return (
     <View style={styles.carte}>
-      <Text style={styles.titre}>Mes livreurs ({d.livreurs.length}/{d.max})</Text>
+      <View style={styles.ligne}>
+        <Text style={[styles.nom, { flex: 1 }]}>Je recherche un livreur</Text>
+        <Switch value={d.recherche} onValueChange={(v) => faire(() => ApiClient.patch(`/livraisons/boutiques/${shopId}`, { recherche: v }))} />
+      </View>
+      <Text style={styles.titre}>Mes livreurs ({d.livreurs.filter((l) => l.boutique_ok).length}/{d.max})</Text>
       {d.livreurs.map((l) => (
         <View key={l.id} style={styles.ligne}>
           <Avatar uri={l.photo_profil_url} nom={l.prenom} taille={44} />
           <View style={{ flex: 1 }}>
             <Text style={styles.nom}>{l.prenom} {l.nom}</Text>
-            {l.actif ? <Text style={styles.texte}>{[l.telephone, l.moyen_transport, l.ville, l.date_naissance].filter(Boolean).join(' · ')}</Text> : null}
+            {l.actif || l.candidature ? <Text style={styles.texte}>{[l.telephone, l.moyen_transport, l.ville, l.date_naissance].filter(Boolean).join(' · ')}</Text> : null}
             {l.bio ? <Text style={styles.texte}>{l.bio}</Text> : null}
-            <Text style={styles.texte}>{l.actif ? `${l.en_cours}/${d.capacite} commandes · ${l.disponible ? 'disponible' : 'indisponible'}` : 'Invitation en attente'}</Text>
+            <Text style={styles.texte}>{l.actif ? `${l.en_cours}/${d.capacite} commandes · ${l.disponible ? 'disponible' : 'indisponible'}` : !l.boutique_ok ? 'Candidature reçue' : l.candidature ? 'Acceptée, en attente de sa confirmation' : 'Invitation en attente'}</Text>
+            {!l.boutique_ok ? (
+              <>
+                <Text style={styles.texte}>Rencontrez le candidat et vérifiez son identité avant d’accepter.</Text>
+                <Pressable style={styles.bouton} onPress={() => faire(() => ApiClient.post(`/livraisons/boutiques/${shopId}/candidatures/${l.id}`, { accepter: true }))}>
+                  <Text style={styles.nom}>Accepter</Text>
+                </Pressable>
+              </>
+            ) : null}
           </View>
-          {l.actif ? (
+          {l.actif || l.candidature ? (
             <Pressable hitSlop={10} accessibilityLabel={`Écrire à ${l.prenom}`} onPress={() => ecrire({ shop_id: shopId, driver_id: l.id })}>
               <Ionicons name="chatbubble-ellipses" size={21} color={COLORS.marine} />
             </Pressable>
