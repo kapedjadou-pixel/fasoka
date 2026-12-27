@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ApiClient, ApiException } from '../api/apiClient';
+import Avatar from './messagerie/Avatar';
 import { COLORS } from '../theme/colors';
 import { OMBRE } from '../theme/ombre';
 
@@ -28,8 +29,11 @@ export function GestionLivreurs({ shopId }) {
       <Text style={styles.titre}>Mes livreurs ({d.livreurs.length}/{d.max})</Text>
       {d.livreurs.map((l) => (
         <View key={l.id} style={styles.ligne}>
+          <Avatar uri={l.photo_profil_url} nom={l.prenom} taille={44} />
           <View style={{ flex: 1 }}>
             <Text style={styles.nom}>{l.prenom} {l.nom}</Text>
+            {l.actif ? <Text style={styles.texte}>{[l.telephone, l.moyen_transport, l.ville, l.date_naissance].filter(Boolean).join(' · ')}</Text> : null}
+            {l.bio ? <Text style={styles.texte}>{l.bio}</Text> : null}
             <Text style={styles.texte}>{l.actif ? `${l.en_cours}/${d.capacite} commandes · ${l.disponible ? 'disponible' : 'indisponible'}` : 'Invitation en attente'}</Text>
           </View>
           <Pressable hitSlop={10} accessibilityLabel={`Retirer ${l.prenom}`} onPress={() => faire(() => ApiClient.delete(`/livraisons/boutiques/${shopId}/${l.id}`))}>
@@ -75,6 +79,8 @@ export function SuiviLivraison({ orderId, cote, statut }) {
   return (
     <View style={styles.carte}>
       <Text style={styles.titre}>{l.en_route ? 'Colis en route' : 'Livraison'}</Text>
+      {l.livreur ? <Avatar uri={l.photo} nom={l.livreur} taille={48} /> : null}
+      {l.transport || l.bio ? <Text style={styles.texte}>{[l.transport, l.bio].filter(Boolean).join(' · ')}</Text> : null}
       <Text style={styles.texte}>{l.livreur ? `Livreur : ${l.livreur}${l.telephone ? ` · ${l.telephone}` : ''}` : 'En attente d’un livreur.'}</Text>
       {l.code ? (
         <>

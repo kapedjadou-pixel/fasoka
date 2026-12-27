@@ -28,7 +28,7 @@ const Tab = createBottomTabNavigator();
 const COULEUR_BARRE = COLORS.fond;
 
 // Noms de base des icônes Ionicons (l'onglet Profil affiche la photo du client, voir IconesOnglets.js)
-const ICONES = { 'Tableau de bord': 'stats-chart', Catalogue: 'pricetags', Commandes: 'bag-check', Accueil: 'home', Messages: 'chatbubble-ellipses', Historique: 'receipt' };
+const ICONES = { LivreurAccueil: 'home', Courses: 'bag-check', LivreurProfil: 'person', 'Tableau de bord': 'stats-chart', Catalogue: 'pricetags', Commandes: 'bag-check', Accueil: 'home', Messages: 'chatbubble-ellipses', Historique: 'receipt' };
 
 const IMAGE_BASCULER = require('../../assets/basculer.png'); // étoile « Basculez »
 
@@ -114,10 +114,13 @@ function TitreMarque() {
 export function BarreOnglets({ state, descriptors, navigation, insets, onSelectClient, onSelectBoutique }) {
   // Clic sur une notification : on ouvre le bon onglet (la racine a déjà choisi le bon espace)
   const { cible, consommer } = useNotifications();
-  const espace = state.routeNames.includes('Accueil') ? 'client' : 'boutique';
+  const espace = state.routeNames.includes('LivreurAccueil') ? 'livreur' : state.routeNames.includes('Accueil') ? 'client' : 'boutique';
   useEffect(() => {
     if (!cible || cible.cote !== espace) return;
-    if (cible.type === 'message') {
+    if (espace === 'livreur') {
+      const invitation = String(cible.titre || '').startsWith('Invitation');
+      navigation.navigate(cible.type === 'message' ? 'Messages' : invitation ? 'LivreurAccueil' : 'Courses');
+    } else if (cible.type === 'message') {
       navigation.navigate('Messages', { ouvrirConversation: { conversation: cible.cible, cle: cible.cle } });
     } else {
       navigation.navigate(espace === 'client' ? 'Historique' : 'Commandes', { ouvrir: cible.cible.id, cle: cible.cle });
@@ -165,7 +168,7 @@ export function BarreOnglets({ state, descriptors, navigation, insets, onSelectC
             style={({ pressed }) => [styles.item, pressed && { opacity: 0.7 }]}
           >
             <View style={styles.zoneIcone}>
-              {route.name === 'Profil' ? (
+              {route.name === 'Profil' || route.name === 'LivreurProfil' ? (
                 <IconeProfil focused={focused} />
               ) : (
                 <IconePastille nom={ICONES[route.name]} focused={focused} />

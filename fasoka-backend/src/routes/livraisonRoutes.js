@@ -28,12 +28,14 @@ const boutique = (fn) => [requireAuth, (req, res, next) => { req.suite = () => r
 // ---- Boutique
 router.get('/boutiques/:shopId', boutique(async (req, res) => {
   const [livreurs, livraisons] = await Promise.all([
-    db.query(`SELECT l.id, l.actif, l.disponible, u.prenom, u.nom, (${L.CHARGE})::int AS en_cours
+    db.query(`SELECT l.id, l.actif, l.disponible, u.prenom, u.nom, u.photo_profil_url, u.telephone, u.bio, u.ville_livreur AS ville,
+              u.moyen_transport, to_char(u.date_naissance, 'DD/MM/YYYY') AS date_naissance, (${L.CHARGE})::int AS en_cours
               FROM shop_drivers l JOIN users u ON u.id = l.user_id WHERE l.shop_id = $1 ORDER BY l.created_at`, [req.params.shopId]),
     db.query(`SELECT d.order_id, d.driver_id, d.partie_le, o.statut FROM deliveries d JOIN orders o ON o.id = d.order_id
               WHERE d.shop_id = $1 AND ${EN_COURS} ORDER BY d.created_at`, [req.params.shopId]),
   ]);
-  res.json({ livreurs: livreurs.rows, livraisons: livraisons.rows, max: L.MAX_LIVREURS, capacite: L.MAX_EN_COURS });
+  const fiches = livreurs.rows.map((l) => (l.actif ? l : { id: l.id, actif: false, prenom: l.prenom, nom: l.nom, en_cours: 0 }));
+  res.json({ livreurs: fiches, livraisons: livraisons.rows, max: L.MAX_LIVREURS, capacite: L.MAX_EN_COURS });
 }));
 
 router.post('/boutiques/:shopId', boutique(async (req, res) => {
@@ -116,6 +118,50 @@ router.post('/moi/boutiques/:driverId', requireAuth, route(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// ---- Tableau de bord, historique et profil du livreur
+router.get('/moi/tableau', requireAuth, route(async (req, res) => {
+  const base = `FROM deliveries d JOIN shop_drivers l ON l.id = d.driver_id JOIN orders o ON o.id = d.order_id
+                JOIN shops s ON s.id = d.shop_id WHERE l.user_id = $1`;
+  const [stats, parBoutique, historique] = await Promise.all([
+    db.query(`SELECT COUNT(*) FILTER (WHERE o.statut = 'livree' AND o.updated_at >= date_trunc('day', NOW()))::int AS jour,
+                     COUNT(*) FILTER (WHERE o.statut = 'livree' AND o.updated_at >= date_trunc('week', NOW()))::int AS semaine,
+                     COUNT(*) FILTER (WHERE o.statut = 'livree' AND o.updated_at >= date_trunc('month', NOW()))::int AS mois,
+                     COUNT(*) FILTER (WHERE o.statut = 'livree')::int AS total,
+                     COUNT(*) FILTER (WHERE ${EN_COURS})::int AS en_cours ${base}`, [req.userId]),
+    db.query(`SELECT s.nom_boutique,
+                     COALESCE(SUM(o.montant_total) FILTER (WHERE o.statut = 'livree' AND o.updated_at >= date_trunc('day', NOW())), 0)::float AS encaisse_jour,
+                     COALESCE(SUM(o.montant_total) FILTER (WHERE ${EN_COURS}), 0)::float AS a_encaisser
+              ${base} GROUP BY s.id, s.nom_boutique ORDER BY s.nom_boutique`, [req.userId]),
+    // Historique : sans adresse ni téléphone du client
+    db.query(`SELECT o.id, o.statut, o.montant_total, o.updated_at, s.nom_boutique ${base}
+              AND o.statut IN ('livree', 'annulee') ORDER BY o.updated_at DESC LIMIT 50`, [req.userId]),
+  ]);
+  res.json({ stats: stats.rows[0], boutiques: parBoutique.rows, historique: historique.rows });
+}));
+
+const PROFIL = `SELECT prenom, nom, telephone, photo_profil_url, bio, ville_livreur AS ville,
+                to_char(date_naissance, 'YYYY-MM-DD') AS date_naissance, moyen_transport FROM users WHERE id = $1`;
+const TRANSPORTS = ['moto', 'velo', 'voiture'];
+
+router.get('/moi/profil', requireAuth, route(async (req, res) => {
+  res.json((await db.query(PROFIL, [req.userId])).rows[0]);
+}));
+
+// Nom et téléphone passent par la route du compte ; ici, les champs propres au livreur
+router.patch('/moi/profil', requireAuth, route(async (req, res) => {
+  const texte = (v, max) => String(v || '').trim().slice(0, max) || null;
+  const naissance = req.body.date_naissance || null;
+  if (naissance && (!/^\d{4}-\d{2}-\d{2}$/.test(naissance) || Number.isNaN(Date.parse(naissance)) || Date.parse(naissance) > Date.now())) {
+    return refus(res, 400, 'Date de naissance invalide.');
+  }
+  const transport = TRANSPORTS.includes(req.body.moyen_transport) ? req.body.moyen_transport : null;
+  await db.query(
+    `UPDATE users SET bio = $2, ville_livreur = $3, date_naissance = $4, moyen_transport = $5 WHERE id = $1`,
+    [req.userId, texte(req.body.bio, 300), texte(req.body.ville, 80), naissance, transport]
+  );
+  res.json((await db.query(PROFIL, [req.userId])).rows[0]);
+}));
+
 async function maLivraison(req) {
   const r = await db.query(
     `SELECT d.code, d.essais, d.partie_le, d.shop_id, o.statut, o.client_id FROM deliveries d
@@ -170,7 +216,7 @@ router.post('/moi/:orderId/valider', requireAuth, route(async (req, res) => {
 // Suivi dans le détail d'une commande : le code n'est montré qu'au client
 router.get('/commandes/:orderId', requireAuth, route(async (req, res) => {
   const r = await db.query(
-    `SELECT d.code, d.partie_le, o.statut, o.client_id = $2 AS est_client, u.prenom, u.telephone,
+    `SELECT d.code, d.partie_le, o.statut, o.client_id = $2 AS est_client, u.prenom, u.telephone, u.photo_profil_url, u.bio, u.moyen_transport,
             (s.owner_id = $2 OR EXISTS (SELECT 1 FROM shop_team_members t WHERE t.shop_id = s.id AND t.user_id = $2)) AS est_boutique
      FROM deliveries d JOIN orders o ON o.id = d.order_id JOIN shops s ON s.id = d.shop_id
      LEFT JOIN shop_drivers l ON l.id = d.driver_id LEFT JOIN users u ON u.id = l.user_id
@@ -182,6 +228,7 @@ router.get('/commandes/:orderId', requireAuth, route(async (req, res) => {
   const fini = ['livree', 'annulee'].includes(d.statut);
   res.json({ livraison: {
     livreur: d.prenom || null,
+    photo: d.photo_profil_url, bio: d.bio, transport: d.moyen_transport,
     telephone: fini ? null : d.telephone,
     en_route: Boolean(d.partie_le) && !fini,
     code: d.est_client && !fini && req.query.cote === 'client' ? d.code : null,

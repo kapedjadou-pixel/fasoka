@@ -31,7 +31,11 @@ function preparer() {
         created_at TIMESTAMP DEFAULT NOW()
       );
       ALTER TABLE orders ADD COLUMN IF NOT EXISTS position_lat DOUBLE PRECISION;
-      ALTER TABLE orders ADD COLUMN IF NOT EXISTS position_lng DOUBLE PRECISION;`).catch((e) => { pret = null; throw e; });
+      ALTER TABLE orders ADD COLUMN IF NOT EXISTS position_lng DOUBLE PRECISION;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS ville_livreur VARCHAR(80);
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS date_naissance DATE;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS moyen_transport VARCHAR(10);`).catch((e) => { pret = null; throw e; });
   }
   return pret;
 }
