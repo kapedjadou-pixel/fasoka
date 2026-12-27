@@ -1,0 +1,100 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { ApiClient, ApiException } from '../api/apiClient';
+import { COLORS } from '../theme/colors';
+import { OMBRE } from '../theme/ombre';
+
+// Dans « Ma boutique » : livreurs et livraisons en cours
+export function GestionLivreurs({ shopId }) {
+  const [d, setD] = useState(null);
+  const [identifiant, setIdentifiant] = useState('');
+  const [message, setMessage] = useState(null);
+
+  const charger = useCallback(() => ApiClient.get(`/livraisons/boutiques/${shopId}`).then(setD).catch(() => {}), [shopId]);
+  useEffect(() => { charger(); }, [charger]);
+
+  async function faire(action) {
+    setMessage(null);
+    try { await action(); } catch (e) { setMessage(e instanceof ApiException ? e.message : 'Action impossible.'); }
+    charger();
+  }
+
+  if (!d) return null; // réservé au propriétaire
+  const actifs = d.livreurs.filter((l) => l.actif);
+
+  return (
+    <View style={styles.carte}>
+      <Text style={styles.titre}>Mes livreurs ({d.livreurs.length}/{d.max})</Text>
+      {d.livreurs.map((l) => (
+        <View key={l.id} style={styles.ligne}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.nom}>{l.prenom} {l.nom}</Text>
+            <Text style={styles.texte}>{l.actif ? `${l.en_cours}/${d.capacite} commandes · ${l.disponible ? 'disponible' : 'indisponible'}` : 'Invitation en attente'}</Text>
+          </View>
+          <Pressable hitSlop={10} accessibilityLabel={`Retirer ${l.prenom}`} onPress={() => faire(() => ApiClient.delete(`/livraisons/boutiques/${shopId}/${l.id}`))}>
+            <Ionicons name="person-remove" size={20} color={COLORS.rouge} />
+          </Pressable>
+        </View>
+      ))}
+      {d.livreurs.length < d.max ? (
+        <>
+          <TextInput style={styles.champ} value={identifiant} onChangeText={setIdentifiant} autoCapitalize="none" placeholder="E-mail ou téléphone du livreur" placeholderTextColor={COLORS.gris} />
+          <Pressable style={styles.bouton} onPress={() => faire(async () => { await ApiClient.post(`/livraisons/boutiques/${shopId}`, { identifiant }); setIdentifiant(''); })}>
+            <Text style={styles.nom}>Inviter ce livreur</Text>
+          </Pressable>
+        </>
+      ) : null}
+      {message ? <Text style={[styles.texte, { color: COLORS.rouge }]}>{message}</Text> : null}
+
+      {d.livraisons.length ? <Text style={styles.titre}>Livraisons en cours</Text> : null}
+      {d.livraisons.map((l) => (
+        <View key={l.order_id} style={{ gap: 6 }}>
+          <Text style={styles.texte}>N° {String(l.order_id).slice(0, 8).toUpperCase()} · {l.partie_le ? 'en route' : l.driver_id ? 'attribuée' : 'en attente d’un livreur'}</Text>
+          <View style={styles.puces}>
+            {actifs.map((a) => (
+              <Pressable key={a.id} style={[styles.puce, a.id === l.driver_id && { backgroundColor: COLORS.jaune }]} disabled={a.id === l.driver_id}
+                onPress={() => faire(() => ApiClient.post(`/livraisons/boutiques/${shopId}/commandes/${l.order_id}`, { driver_id: a.id }))}>
+                <Text style={styles.texte}>{a.prenom}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+// Dans le détail d'une commande à livrer
+export function SuiviLivraison({ orderId, cote, statut }) {
+  const [l, setL] = useState(null);
+  useEffect(() => {
+    ApiClient.get(`/livraisons/commandes/${orderId}`, { cote }).then((r) => setL(r.livraison)).catch(() => {});
+  }, [orderId, cote, statut]);
+  if (!l) return null;
+  return (
+    <View style={styles.carte}>
+      <Text style={styles.titre}>{l.en_route ? 'Colis en route' : 'Livraison'}</Text>
+      <Text style={styles.texte}>{l.livreur ? `Livreur : ${l.livreur}${l.telephone ? ` · ${l.telephone}` : ''}` : 'En attente d’un livreur.'}</Text>
+      {l.code ? (
+        <>
+          <Text style={styles.code}>{l.code}</Text>
+          <Text style={styles.texte}>Donnez ce code au livreur seulement après avoir reçu votre colis.</Text>
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  carte: { ...OMBRE, backgroundColor: COLORS.blanc, borderRadius: 18, padding: 16, marginVertical: 10, gap: 10 },
+  titre: { fontSize: 15, fontWeight: '900', color: COLORS.marine },
+  nom: { fontSize: 13.5, fontWeight: '800', color: COLORS.marine },
+  texte: { fontSize: 13, color: COLORS.noirClair },
+  ligne: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  champ: { backgroundColor: COLORS.fond, borderRadius: 12, padding: 12, color: COLORS.marine },
+  bouton: { backgroundColor: COLORS.jaune, borderRadius: 14, paddingVertical: 12, alignItems: 'center' },
+  puces: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  puce: { backgroundColor: COLORS.fond, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 },
+  code: { fontSize: 34, fontWeight: '900', letterSpacing: 10, color: COLORS.marine, textAlign: 'center' },
+});

@@ -137,4 +137,6 @@ const notifierAvis = sansBloquer(async (orderId, note) => {
   });
 });
 
-module.exports = { notifierAvis, initialiser, notifierMessage, notifierNouvelleCommande, notifierStatut, notifierPaiement };
+const notifier = sansBloquer(creer);
+
+module.exports = { notifier, vendeurs, notifierAvis, initialiser, notifierMessage, notifierNouvelleCommande, notifierStatut, notifierPaiement };

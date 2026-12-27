@@ -106,13 +106,14 @@ router.post('/compte/supprimer', requireAuth, route(async (req, res) => {
   if (enCours.rowCount) return refus(res, 409, 'Une commande est encore en cours. Termine-la ou annule-la avant de supprimer ton compte.');
 
   const secret = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10);
+  await require('../services/livraisons').preparer();
   const client = await db.pool.connect();
   try {
     await client.query('BEGIN');
     await client.query(`UPDATE products SET actif = FALSE, suspendu = FALSE WHERE shop_id IN (${MES_BOUTIQUES})`, [req.userId]);
     await client.query(`UPDATE shops SET nom_boutique = 'Boutique supprimée', description = NULL, logo_url = NULL WHERE owner_id = $1`, [req.userId]);
     await client.query(`UPDATE orders SET adresse_livraison = NULL, note_client = NULL WHERE client_id = $1`, [req.userId]);
-    for (const table of ['favorites', 'shop_team_members']) await client.query(`DELETE FROM ${table} WHERE user_id = $1`, [req.userId]);
+    for (const table of ['favorites', 'shop_team_members', 'shop_drivers']) await client.query(`DELETE FROM ${table} WHERE user_id = $1`, [req.userId]);
     await client.query(
       `UPDATE users SET nom = 'supprimé', prenom = 'Compte', email = 'supprime-' || id || '@compte.invalid', telephone = NULL, photo_profil_url = NULL,
        google_id = NULL, code_confirmation = NULL, mot_de_passe_hash = $2, supprime_le = NOW() WHERE id = $1`,

@@ -5,7 +5,7 @@ import { useNotifications } from '../context/NotificationsContext';
 import { COLORS } from '../theme/colors';
 import { OMBRE } from '../theme/ombre';
 
-const ICONES = { message: 'chatbubble-ellipses', commande: 'bag-check', paiement: 'card' };
+const ICONES = { message: 'chatbubble-ellipses', commande: 'bag-check', paiement: 'card', livraison: 'bicycle' };
 
 export default function ClocheNotifications({ couleur = '#9A9A9A' }) {
   const { notifications, non_lues, charger, ouvrir, toutLire } = useNotifications();

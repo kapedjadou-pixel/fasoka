@@ -17,6 +17,7 @@ import ConditionsScreen from './src/screens/auth/ConditionsScreen';
 import { MessagerieProvider } from './src/context/MessagerieContext';
 import { CommandesProvider } from './src/context/CommandesContext';
 import { NotificationsProvider, useNotifications } from './src/context/NotificationsContext';
+import EspaceLivreurScreen from './src/screens/livreur/EspaceLivreurScreen';
 import EcranChargement from './src/components/EcranChargement';
 import BandeauMiseAJour from './src/components/BandeauMiseAJour';
 import ShopCreationScreen from './src/screens/boutique/ShopCreationScreen';
@@ -58,6 +59,7 @@ function RacineApp() {
   // Une notification peut concerner l'autre espace : on bascule
   useEffect(() => {
     if (cible?.cote === 'client') setEspaceActif('client');
+    if (cible?.cote === 'livreur') setEspaceActif('livreur');
     if (cible?.cote === 'boutique' && aUneBoutique) setEspaceActif('boutique');
   }, [cible?.cle, aUneBoutique]);
 
@@ -71,6 +73,15 @@ function RacineApp() {
 
   // Comptes existants : il faut accepter la politique de confidentialité et les conditions d'utilisation pour continuer
   if (user.conditions_acceptees_le === null) return <ConditionsScreen />;
+
+  if (espaceActif === 'livreur') {
+    return (
+      <EspaceLivreurScreen
+        onSelectClient={() => setEspaceActif('client')}
+        onSelectBoutique={() => setEspaceActif(aUneBoutique ? 'boutique' : 'creation-boutique')}
+      />
+    );
+  }
 
   if (espaceActif === 'creation-boutique') {
     return <ShopCreationScreen onCree={() => setEspaceActif('boutique')} />;

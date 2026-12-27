@@ -16,6 +16,7 @@ import SuiviStatut from './SuiviStatut';
 import { dateHeure } from './format';
 import { useEspaceBarre } from '../../theme/barre';
 import { NoterCommande } from '../Avis';
+import { SuiviLivraison } from '../Livraisons';
 
 function Bloc({ titre, children }) {
   return (
@@ -136,6 +137,7 @@ export default function DetailCommande({ orderId, cote, onRetour, onMaj, onConta
         ) : null}
 
         {cote === 'client' && commande.statut === 'livree' ? <NoterCommande orderId={orderId} /> : null}
+        {c.mode_livraison === 'livraison_vendeur' ? <SuiviLivraison orderId={orderId} cote={cote} statut={c.statut} /> : null}
         <Bloc titre="Suivi de la commande">
           <SuiviStatut statut={c.statut} historique={c.historique} creeLe={c.created_at} misAJourLe={c.updated_at} />
         </Bloc>

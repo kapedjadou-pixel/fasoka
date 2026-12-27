@@ -1,4 +1,5 @@
 const db = require('../config/database');
+const { suivreStatut } = require('../services/livraisons');
 const { notifierNouvelleCommande, notifierStatut } = require('../services/notifications');
 const { isUuid } = require('../middleware/auth');
 const { notifierChangementStatut } = require('../services/commandeNotifications');
@@ -442,6 +443,7 @@ async function updateOrderStatus(req, res, next) {
     res.json(result.rows[0]);
 
     notifierStatut(req.order.id, statut);
+    suivreStatut(req.order.id, statut);
 
     // Email au client (en arrière-plan, sans effet sur la commande en cas d'échec)
     notifierChangementStatut(req.order.id, statut).catch((e) =>

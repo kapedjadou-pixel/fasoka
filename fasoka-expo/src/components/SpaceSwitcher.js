@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, Modal, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { ApiClient } from '../api/apiClient';
+import { useNotifications } from '../context/NotificationsContext';
 import { COLORS } from '../theme/colors';
 import { OMBRE } from '../theme/ombre';
 import { useSpace } from '../context/SpaceContext';
@@ -12,6 +14,12 @@ import { useSpace } from '../context/SpaceContext';
 export default function SpaceSwitcher({ onSelectClient, onSelectBoutique, declencheur }) {
   const { aUneBoutique } = useSpace();
   const [ouvert, setOuvert] = useState(false);
+  const { ouvrir } = useNotifications();
+  const [livreur, setLivreur] = useState(false);
+  // L'option n'apparaît que si une boutique t'a ajouté comme livreur
+  useEffect(() => {
+    if (ouvert) ApiClient.get('/livraisons/moi').then((r) => setLivreur(r.boutiques.length > 0)).catch(() => {});
+  }, [ouvert]);
 
   return (
     <>
@@ -34,6 +42,12 @@ export default function SpaceSwitcher({ onSelectClient, onSelectBoutique, declen
               <Ionicons name={aUneBoutique ? 'storefront-outline' : 'add-circle-outline'} size={18} color={COLORS.noir} />
               <Text style={styles.optionTexte}>{aUneBoutique ? 'Espace Boutique' : 'Créer ma boutique'}</Text>
             </TouchableOpacity>
+            {livreur ? (
+              <TouchableOpacity style={styles.option} onPress={() => { setOuvert(false); ouvrir({ cote: 'livreur' }); }}>
+                <Ionicons name="bicycle-outline" size={18} color={COLORS.noir} />
+                <Text style={styles.optionTexte}>Espace Livreur</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         </TouchableOpacity>
       </Modal>
