@@ -152,6 +152,15 @@ router.post('/commandes/:id/avis', requireAuth, route(async (req, res) => {
   res.status(201).json({ avis: { note, commentaire } });
 }));
 
+router.get('/boutiques/:id/a-noter', requireAuth, route(async (req, res) => {
+  const r = await db.query(
+    `SELECT o.id FROM orders o WHERE o.shop_id::text = $1 AND o.client_id = $2 AND o.statut = 'livree'
+     AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.order_id = o.id) ORDER BY o.created_at DESC LIMIT 1`,
+    [req.params.id, req.userId]
+  );
+  res.json({ order_id: r.rows[0]?.id || null });
+}));
+
 router.get('/boutiques/:id/avis', route(async (req, res) => {
   const filtre = `FROM reviews r JOIN users u ON u.id = r.client_id WHERE r.shop_id::text = $1`;
   const [total, liste] = await Promise.all([

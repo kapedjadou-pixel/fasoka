@@ -54,7 +54,7 @@ export default function ChampDate({ libelle, valeur, onChange, min, max }) {
             borderRadius: 10,
             border: '1.5px solid #E6E2D8',
             background: '#FFFFFF',
-            color: '#0A0A0A',
+            color: '#0E2A6E',
             fontFamily: 'inherit',
             minWidth: 150,
             boxSizing: 'border-box',

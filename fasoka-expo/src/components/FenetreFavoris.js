@@ -70,7 +70,7 @@ const styles = StyleSheet.create({
   entete: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: 0, right: 0, minWidth: 16, height: 16, paddingHorizontal: 4, borderRadius: 8, backgroundColor: COLORS.rouge, alignItems: 'center', justifyContent: 'center' },
   badgeTexte: { color: 'white', fontSize: 10, fontWeight: '800' },
-  fond: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'flex-end', paddingTop: 70, paddingHorizontal: 12 },
+  fond: { flex: 1, backgroundColor: 'rgba(14,42,110,0.35)', alignItems: 'flex-end', paddingTop: 70, paddingHorizontal: 12 },
   fenetre: { ...OMBRE, width: '100%', maxWidth: 380, maxHeight: '75%', backgroundColor: COLORS.blanc, borderRadius: 20, overflow: 'hidden' },
   titre: { fontSize: 17, fontWeight: '900', color: COLORS.marine, padding: 16 },
   vide: { textAlign: 'center', color: COLORS.gris, padding: 24 },

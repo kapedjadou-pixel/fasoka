@@ -25,7 +25,7 @@ export default function VisionneusePhoto({ photo, onFermer }) {
 }
 
 const styles = StyleSheet.create({
-  fond: { flex: 1, backgroundColor: 'rgba(0,0,0,0.94)', alignItems: 'center', justifyContent: 'center' },
+  fond: { flex: 1, backgroundColor: 'rgba(14,42,110,0.94)', alignItems: 'center', justifyContent: 'center' },
   image: { width: '100%', height: '85%' },
   fermer: { position: 'absolute', top: 36, right: 20, padding: 8, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.15)' },
   original: {

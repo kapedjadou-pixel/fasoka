@@ -117,7 +117,7 @@ export default function CarteProduit({ produit, largeur, onPress, onAjouter, onC
 
 const styles = StyleSheet.create({
   carte: { ...OMBRE, backgroundColor: COLORS.blanc, borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: COLORS.blanc },
-  carteSurvol: { borderColor: COLORS.or, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
+  carteSurvol: { borderColor: COLORS.or, shadowColor: '#0E2A6E', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
   ligneVille: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2 },
   ville: { fontSize: 11, color: COLORS.gris, flexShrink: 1 },
   ligneStock: { flexDirection: 'row', alignItems: 'center', marginTop: 6 },
@@ -130,7 +130,7 @@ const styles = StyleSheet.create({
   badges: { position: 'absolute', left: 8, top: 8, gap: 4, alignItems: 'flex-start' },
   badge: { fontSize: 10.5, fontWeight: '800', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2, overflow: 'hidden' },
   coeur: { position: 'absolute', right: 8, top: 8, width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.94)', alignItems: 'center', justifyContent: 'center', elevation: 2 },
-  nombrePhotos: { position: 'absolute', left: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 9, paddingHorizontal: 7, paddingVertical: 3 },
+  nombrePhotos: { position: 'absolute', left: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(14,42,110,0.55)', borderRadius: 9, paddingHorizontal: 7, paddingVertical: 3 },
   nombrePhotosTexte: { color: COLORS.blanc, fontSize: 10.5, fontWeight: '700', marginLeft: 3 },
   ajout: { width: 36, height: 40, borderRadius: 18, backgroundColor: COLORS.jaune, alignItems: 'center', justifyContent: 'center' },
   corps: { flexGrow: 1, paddingHorizontal: 10, paddingVertical: 8 },

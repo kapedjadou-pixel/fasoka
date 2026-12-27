@@ -25,7 +25,11 @@ export function NoterCommande({ orderId }) {
   const [erreur, setErreur] = useState(null);
 
   useEffect(() => {
-    ApiClient.get(`/gestion/commandes/${orderId}/avis`).then((r) => setAvis(r.avis)).catch(() => {});
+    // En cas d'échec on affiche quand même le formulaire, avec le message d'erreur
+    ApiClient.get(`/gestion/commandes/${orderId}/avis`).then((r) => setAvis(r.avis)).catch((e) => {
+      setAvis(null);
+      setErreur(e instanceof ApiException ? e.message : 'Notation indisponible : vérifie la connexion.');
+    });
   }, [orderId]);
 
   async function envoyer() {
@@ -58,13 +62,18 @@ export function NoterCommande({ orderId }) {
 // Sur la page d'une boutique
 export function AvisBoutique({ shopId }) {
   const [d, setD] = useState(null);
+  const [aNoter, setANoter] = useState(null); // commande livrée pas encore notée
   useEffect(() => {
+    ApiClient.get(`/gestion/boutiques/${shopId}/a-noter`).then((r) => setANoter(r.order_id)).catch(() => {});
     ApiClient.get(`/gestion/boutiques/${shopId}/avis`).then(setD).catch(() => {});
   }, [shopId]);
   if (!d) return null;
   return (
+    <>
+    {aNoter ? <NoterCommande orderId={aNoter} /> : null}
     <View style={styles.carte}>
       <Text style={styles.titre}>Avis clients</Text>
+      {!aNoter ? <Text style={styles.texte}>La notation s’ouvre après la livraison d’une commande.</Text> : null}
       {d.nombre === 0 ? <Text style={styles.texte}>Pas encore d’avis.</Text> : (
         <View style={styles.moyenne}>
           <Text style={styles.chiffre}>{d.moyenne.toFixed(1).replace('.', ',')}</Text>
@@ -79,6 +88,7 @@ export function AvisBoutique({ shopId }) {
         </View>
       ))}
     </View>
+    </>
   );
 }
 

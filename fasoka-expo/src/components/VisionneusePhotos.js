@@ -138,13 +138,13 @@ export default function VisionneusePhotos({ photos, indexInitial = 0, onFermer }
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#0B0B0B' },
+  page: { flex: 1, backgroundColor: '#0E2A6E' },
   barre: { height: 60, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 },
   compteur: { color: 'rgba(255,255,255,0.85)', fontSize: 14, fontWeight: '700' },
   fermer: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
   fleche: { position: 'absolute', top: '45%', width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(255,255,255,0.9)', alignItems: 'center', justifyContent: 'center' },
   vignettes: { height: 84, flexGrow: 0 },
-  vignette: { width: 60, height: 60, borderRadius: 8, marginRight: 8, borderWidth: 2, borderColor: 'transparent', backgroundColor: '#222' },
+  vignette: { width: 60, height: 60, borderRadius: 8, marginRight: 8, borderWidth: 2, borderColor: 'transparent', backgroundColor: '#0E2A6E' },
   vignetteActive: { borderColor: COLORS.or },
   zoom: { height: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16 },
   boutonZoom: { width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.or, alignItems: 'center', justifyContent: 'center' },

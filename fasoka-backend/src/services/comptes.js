@@ -7,6 +7,8 @@ function preparer() {
       ALTER TABLE users ADD COLUMN IF NOT EXISTS desactive_le TIMESTAMP;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS supprime_le TIMESTAMP;
       ALTER TABLE products ADD COLUMN IF NOT EXISTS suspendu BOOLEAN NOT NULL DEFAULT FALSE;
+      ALTER TABLE reviews ADD COLUMN IF NOT EXISTS order_id UUID REFERENCES orders(id);
+      ALTER TABLE reviews ADD COLUMN IF NOT EXISTS commentaire TEXT;
     `).catch((e) => { pret = null; throw e; });
   }
   return pret;

@@ -135,6 +135,7 @@ export default function DetailCommande({ orderId, cote, onRetour, onMaj, onConta
           </View>
         ) : null}
 
+        {cote === 'client' && commande.statut === 'livree' ? <NoterCommande orderId={orderId} /> : null}
         <Bloc titre="Suivi de la commande">
           <SuiviStatut statut={c.statut} historique={c.historique} creeLe={c.created_at} misAJourLe={c.updated_at} />
         </Bloc>
@@ -204,7 +205,6 @@ export default function DetailCommande({ orderId, cote, onRetour, onMaj, onConta
         onConfirmer={() => changerStatut('annulee')}
         onAnnuler={() => setAnnulation(false)}
       />
-        {cote === 'client' && commande.statut === 'livree' ? <NoterCommande orderId={orderId} /> : null}
     </ScrollView>
   );
 }

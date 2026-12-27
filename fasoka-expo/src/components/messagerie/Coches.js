@@ -2,7 +2,7 @@ import React from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
 
-const GRIS = 'rgba(0,0,0,0.45)';
+const GRIS = 'rgba(14,42,110,0.45)';
 const BLEU = '#0B63D8'; // « lu »
 
 // Coches d'un message que j'ai envoyé, comme sur WhatsApp :

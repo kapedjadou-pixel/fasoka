@@ -37,7 +37,7 @@ export default function ModaleConfirmation({
 }
 
 const styles = StyleSheet.create({
-  fond: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center', padding: 24 },
+  fond: { flex: 1, backgroundColor: 'rgba(14,42,110,0.5)', alignItems: 'center', justifyContent: 'center', padding: 24 },
   boite: { ...OMBRE, width: '100%', maxWidth: 400, backgroundColor: COLORS.blanc, borderRadius: 16, padding: 20 },
   titre: { fontSize: 17, fontWeight: '800', color: COLORS.noir },
   message: { fontSize: 14, lineHeight: 20, color: COLORS.noir, marginTop: 8 },

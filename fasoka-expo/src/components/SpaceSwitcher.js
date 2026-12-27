@@ -42,7 +42,7 @@ export default function SpaceSwitcher({ onSelectClient, onSelectBoutique, declen
 }
 
 const styles = StyleSheet.create({
-  fond: { flex: 1, backgroundColor: 'rgba(0,0,0,0.3)', justifyContent: 'flex-start', alignItems: 'flex-end', paddingTop: 60, paddingRight: 12 },
+  fond: { flex: 1, backgroundColor: 'rgba(14,42,110,0.3)', justifyContent: 'flex-start', alignItems: 'flex-end', paddingTop: 60, paddingRight: 12 },
   fondBas: { justifyContent: 'flex-end', alignItems: 'center', paddingRight: 0, paddingBottom: 100 },
   menu: { ...OMBRE, backgroundColor: 'white', borderRadius: 10, overflow: 'hidden', minWidth: 190 },
   option: { paddingVertical: 14, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: '#eee', flexDirection: 'row', alignItems: 'center' },

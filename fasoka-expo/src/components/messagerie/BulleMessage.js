@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
   bulleEchec: { borderWidth: 1.5, borderColor: COLORS.rouge },
   texteMessage: { fontSize: 15, lineHeight: 21, color: COLORS.noir },
   pied: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', marginTop: 2, paddingRight: 4 },
-  heureMessage: { fontSize: 10.5, color: 'rgba(0,0,0,0.5)' },
+  heureMessage: { fontSize: 10.5, color: 'rgba(14,42,110,0.5)' },
   erreurMessage: { fontSize: 11.5, color: COLORS.rouge, marginTop: 3, maxWidth: '82%', textAlign: 'right' },
 
   document: {
@@ -118,7 +118,7 @@ const styles = StyleSheet.create({
     minWidth: 200,
     padding: 8,
     borderRadius: 10,
-    backgroundColor: 'rgba(0,0,0,0.07)',
+    backgroundColor: 'rgba(14,42,110,0.07)',
   },
   documentIcone: {
     width: 40,
@@ -130,5 +130,5 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   documentNom: { fontSize: 14, fontWeight: '600', color: COLORS.noir },
-  documentTaille: { fontSize: 11.5, color: 'rgba(0,0,0,0.55)', marginTop: 2 },
+  documentTaille: { fontSize: 11.5, color: 'rgba(14,42,110,0.55)', marginTop: 2 },
 });

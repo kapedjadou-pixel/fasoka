@@ -42,7 +42,7 @@ export default function ProfilInterlocuteur({ conversation, cote, onFermer }) {
 }
 
 const styles = StyleSheet.create({
-  fond: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: 24 },
+  fond: { flex: 1, backgroundColor: 'rgba(14,42,110,0.45)', alignItems: 'center', justifyContent: 'center', padding: 24 },
   boite: { width: '100%', maxWidth: 320, backgroundColor: COLORS.blanc, borderRadius: 22, padding: 24, alignItems: 'center', gap: 6 },
   nom: { fontSize: 18, fontWeight: '900', color: COLORS.marine, marginTop: 8 },
   info: { fontSize: 13, color: COLORS.gris },

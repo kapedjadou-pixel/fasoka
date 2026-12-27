@@ -86,7 +86,7 @@ const styles = StyleSheet.create({
   ligne: { flexDirection: 'row', alignItems: 'center', minWidth: 200 },
   bouton: { width: 38, height: 38, borderRadius: 19, backgroundColor: COLORS.noir, alignItems: 'center', justifyContent: 'center' },
   centre: { flex: 1, marginLeft: 10 },
-  piste: { height: 4, borderRadius: 2, backgroundColor: 'rgba(0,0,0,0.18)', overflow: 'hidden' },
+  piste: { height: 4, borderRadius: 2, backgroundColor: 'rgba(14,42,110,0.18)', overflow: 'hidden' },
   avancee: { height: 4, backgroundColor: COLORS.noir },
-  duree: { fontSize: 11.5, color: 'rgba(0,0,0,0.6)', marginTop: 4 },
+  duree: { fontSize: 11.5, color: 'rgba(14,42,110,0.6)', marginTop: 4 },
 });

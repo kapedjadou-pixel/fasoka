@@ -442,7 +442,7 @@ const styles = StyleSheet.create({
   },
   boutonSupprimerTexte: { color: COLORS.rouge, fontWeight: '700', marginLeft: 8, fontSize: 14.5 },
 
-  fondMenu: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center', padding: 24 },
+  fondMenu: { flex: 1, backgroundColor: 'rgba(14,42,110,0.5)', alignItems: 'center', justifyContent: 'center', padding: 24 },
   menu: { ...OMBRE, width: '100%', maxWidth: 360, backgroundColor: COLORS.blanc, borderRadius: 16, overflow: 'hidden' },
   menuImage: { width: '100%', height: 200, backgroundColor: COLORS.creme },
   menuLigne: { flexDirection: 'row', alignItems: 'center', paddingVertical: 15, paddingHorizontal: 18, borderTopWidth: 1, borderTopColor: '#F0EDE6' },

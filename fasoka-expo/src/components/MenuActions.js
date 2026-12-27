@@ -25,7 +25,7 @@ export default function MenuActions({ visible, titre, actions, onFermer }) {
 }
 
 const styles = StyleSheet.create({
-  fond: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: 24 },
+  fond: { flex: 1, backgroundColor: 'rgba(14,42,110,0.45)', alignItems: 'center', justifyContent: 'center', padding: 24 },
   boite: { ...OMBRE, width: '100%', maxWidth: 340, backgroundColor: COLORS.blanc, borderRadius: 22, padding: 18, gap: 10 },
   titre: { fontSize: 16, fontWeight: '900', color: COLORS.marine, textAlign: 'center', marginBottom: 6 },
   bouton: { borderRadius: 14, paddingVertical: 13, alignItems: 'center', backgroundColor: COLORS.fond },

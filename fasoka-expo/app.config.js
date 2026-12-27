@@ -9,6 +9,7 @@ module.exports = ({ config }) => ({
   plugins: [...(config.plugins || []), ['expo-notifications', { color: '#0E2A6E' }]],
   android: {
     ...config.android,
+    adaptiveIcon: { ...config.android?.adaptiveIcon, backgroundColor: '#0E2A6E' },
     ...(fs.existsSync('./google-services.json') ? { googleServicesFile: './google-services.json' } : {}),
   },
 });

@@ -125,7 +125,7 @@ export default function PanneauFiltres({ visible, filtres, categories, villes, o
 }
 
 const styles = StyleSheet.create({
-  fond: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center' },
+  fond: { flex: 1, backgroundColor: 'rgba(14,42,110,0.5)', alignItems: 'center' },
   feuille: { width: '100%', maxWidth: 560, maxHeight: '88%', backgroundColor: COLORS.blanc, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 18 },
   feuilleCentree: { borderRadius: 20 },
   entete: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },

@@ -54,7 +54,7 @@ export default function PanneauCategories({ visible, categories, active, onChois
 }
 
 const styles = StyleSheet.create({
-  fond: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center' },
+  fond: { flex: 1, backgroundColor: 'rgba(14,42,110,0.5)', alignItems: 'center' },
   feuille: { width: '100%', maxWidth: 560, maxHeight: '86%', backgroundColor: COLORS.blanc, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 18 },
   entete: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
   titre: { fontSize: 19, fontWeight: '900', color: COLORS.noir },
