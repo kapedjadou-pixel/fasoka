@@ -189,7 +189,7 @@ async function resendCode(req, res, next) {
     if (!user.email) {
       return res.status(400).json({ error: "Aucun email n'est associé à ton compte : impossible d'envoyer un code." });
     }
-    if (user.code_envoye_le && Date.now() - new Date(user.code_envoye_le).getTime() < DELAI_RENVOI_SECONDS * 1000) {
+    if (user.code_envoye_le && Date.now() - new Date(user.code_envoye_le).getTime() < DELAI_RENVOI_SECONDES * 1000) {
       return res.status(429).json({ error: "Un code vient d'être envoyé. Patiente une minute avant d'en demander un nouveau." });
     }
 
