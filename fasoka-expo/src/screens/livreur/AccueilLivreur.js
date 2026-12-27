@@ -5,6 +5,7 @@ import useActualisation from '../../hooks/useActualisation';
 import { useAuth } from '../../context/AuthContext';
 import Avatar from '../../components/messagerie/Avatar';
 import useEcrire from '../../hooks/useEcrire';
+import { ActionsCollaboration } from '../../components/Collaboration';
 import { Bouton, styles, fcfa } from './commun';
 
 export default function AccueilLivreur() {
@@ -70,6 +71,7 @@ export default function AccueilLivreur() {
       {moi.boutiques.map((b) => (
         <View key={b.id} style={styles.carte}>
           <Text style={styles.titre}>{b.nom_boutique}{b.ville ? ` · ${b.ville}` : ''}</Text>
+          {b.actif ? <ActionsCollaboration lien={b} cote="livreur" onFait={charger} /> : null}
           {!b.actif && b.candidature ? (
             <>
               <Text style={styles.texte}>{b.boutique_ok ? 'Candidature acceptée : confirmez pour commencer.' : 'Candidature envoyée, en attente.'}</Text>

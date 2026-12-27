@@ -93,6 +93,44 @@ router.post('/compte/code', requireAuth, route(async (req, res) => {
 
 const MES_BOUTIQUES = `SELECT id FROM shops WHERE owner_id = $1`;
 
+// Demande automatiquement la fin des collaborations encore actives
+async function demanderFins(filtre, valeur, par) {
+  const C = require('../services/collaborations');
+  const r = await db.query(`SELECT l.id FROM shop_drivers l JOIN shops s ON s.id = l.shop_id WHERE l.actif AND ${filtre}`, [valeur]);
+  for (const { id } of r.rows) {
+    const l = await C.lien(id);
+    if (!l.fin_par) await C.demanderFin(l, par, par === 'boutique' ? 'Suppression de la boutique' : 'Suppression de l’espace livreur');
+  }
+  return r.rowCount;
+}
+
+router.post('/boutiques/:shopId/supprimer', requireAuth, route(async (req, res) => {
+  await require('../services/livraisons').preparer();
+  const s = await db.query(`SELECT id FROM shops WHERE id::text = $1 AND owner_id = $2`, [req.params.shopId, req.userId]);
+  if (!s.rows[0]) return refus(res, 403, 'Réservé au propriétaire.');
+  const id = s.rows[0].id;
+  if (!(await identiteConfirmee(req))) return refus(res, 403, 'Mot de passe ou code incorrect.');
+  const cmd = await db.query(`SELECT COUNT(*)::int AS n FROM orders WHERE shop_id = $1 AND statut NOT IN ('livree', 'annulee')`, [id]);
+  if (cmd.rows[0].n) return refus(res, 409, `${cmd.rows[0].n} commande(s) en cours : livrez-les ou annulez-les d’abord.`);
+  const n = await demanderFins('l.shop_id = $1', id, 'boutique');
+  if (n) return refus(res, 409, `Demande envoyée à ${n} livreur(s). Supprimez la boutique après leur accord.`);
+  await db.query(`UPDATE products SET actif = FALSE, suspendu = FALSE WHERE shop_id = $1`, [id]);
+  await db.query(`UPDATE shops SET nom_boutique = 'Boutique supprimée', description = NULL, logo_url = NULL, recherche_livreur = FALSE, supprimee_le = NOW() WHERE id = $1`, [id]);
+  await db.query(`DELETE FROM shop_drivers WHERE shop_id = $1`, [id]);
+  await db.query(`DELETE FROM shop_team_members WHERE shop_id = $1`, [id]);
+  res.json({ ok: true });
+}));
+
+router.post('/livreur/supprimer', requireAuth, route(async (req, res) => {
+  await require('../services/livraisons').preparer();
+  if (!(await identiteConfirmee(req))) return refus(res, 403, 'Mot de passe ou code incorrect.');
+  const n = await demanderFins('l.user_id = $1', req.userId, 'livreur');
+  if (n) return refus(res, 409, `Demande envoyée à ${n} boutique(s). Supprimez l’espace après leur accord.`);
+  await db.query(`DELETE FROM shop_drivers WHERE user_id = $1`, [req.userId]);
+  await db.query(`UPDATE users SET est_livreur = FALSE, bio = NULL, ville_livreur = NULL, date_naissance = NULL, moyen_transport = NULL WHERE id = $1`, [req.userId]);
+  res.json({ ok: true });
+}));
+
 router.post('/compte/desactiver', requireAuth, route(async (req, res) => {
   if (!(await identiteConfirmee(req))) return refus(res, 403, 'Mot de passe ou code incorrect.');
   await db.query(`UPDATE users SET desactive_le = NOW() WHERE id = $1`, [req.userId]);
@@ -108,6 +146,10 @@ router.post('/compte/supprimer', requireAuth, route(async (req, res) => {
     [req.userId]
   );
   if (enCours.rowCount) return refus(res, 409, 'Une commande est encore en cours. Termine-la ou annule-la avant de supprimer ton compte.');
+
+  await require('../services/livraisons').preparer();
+  const liens = await db.query(`SELECT 1 FROM shop_drivers WHERE actif AND (user_id = $1 OR shop_id IN (${MES_BOUTIQUES})) LIMIT 1`, [req.userId]);
+  if (liens.rowCount) return refus(res, 409, 'Mets d’abord fin à tes collaborations boutique-livreur.');
 
   const secret = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10);
   await require('../services/livraisons').preparer();

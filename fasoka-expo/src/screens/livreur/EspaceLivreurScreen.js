@@ -55,7 +55,9 @@ export default function EspaceLivreurScreen({ onSelectClient, onSelectBoutique }
         <Tab.Screen name="LivreurAccueil" component={AccueilLivreur} options={{ tabBarLabel: 'Accueil' }} />
         <Tab.Screen name="Messages" component={MessagesLivreur} options={{ tabBarBadge: nonLusLivreur || undefined }} />
         <Tab.Screen name="Courses" component={CoursesLivreur} options={{ tabBarLabel: 'Commandes' }} />
-        <Tab.Screen name="LivreurProfil" component={ProfilLivreur} options={{ tabBarLabel: 'Profil' }} />
+        <Tab.Screen name="LivreurProfil" options={{ tabBarLabel: 'Profil' }}>
+          {() => <ProfilLivreur onSupprime={onSelectClient} />}
+        </Tab.Screen>
       </Tab.Navigator>
     </>
   );

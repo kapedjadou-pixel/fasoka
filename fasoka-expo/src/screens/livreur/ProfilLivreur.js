@@ -5,6 +5,7 @@ import { ApiClient, ApiException } from '../../api/apiClient';
 import { useAuth } from '../../context/AuthContext';
 import Avatar from '../../components/messagerie/Avatar';
 import ChampDate from '../../components/ChampDate';
+import { SuppressionEspace } from '../../components/Collaboration';
 import { COLORS } from '../../theme/colors';
 import { Bouton, styles } from './commun';
 
@@ -12,7 +13,7 @@ const TRANSPORTS = [['moto', 'Moto'], ['velo', 'Vélo'], ['voiture', 'Voiture']]
 const CHAMPS = [['prenom', 'Prénom'], ['nom', 'Nom'], ['telephone', 'Téléphone'], ['ville', 'Ville'], ['bio', 'Bio']];
 
 // `onCree` : présent à l'inscription (« Devenir livreur »)
-export default function ProfilLivreur({ onCree }) {
+export default function ProfilLivreur({ onCree, onSupprime }) {
   const { user, mettreAJourUtilisateur } = useAuth();
   const [p, setP] = useState(null);
   const [message, setMessage] = useState(null);
@@ -72,6 +73,7 @@ export default function ProfilLivreur({ onCree }) {
           <Bouton libelle={envoi ? 'Enregistrement…' : onCree ? 'Créer mon espace livreur' : 'Enregistrer'} fort inactif={envoi} onPress={enregistrer} />
         </View>
       ) : null}
+      {!onCree && onSupprime ? <SuppressionEspace chemin="/gestion/livreur/supprimer" libelle="Supprimer mon espace livreur" onSupprime={onSupprime} /> : null}
     </ScrollView>
   );
 }

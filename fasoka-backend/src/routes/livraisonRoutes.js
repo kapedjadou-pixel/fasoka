@@ -4,6 +4,9 @@ const { requireAuth } = require('../middleware/auth');
 const { notifier, notifierStatut } = require('../services/notifications');
 const { notifierChangementStatut } = require('../services/commandeNotifications');
 const L = require('../services/livraisons');
+const C = require('../services/collaborations');
+const crypto = require('crypto');
+const { envoyerEmail, emailConfigure } = require('../services/emailService');
 
 const router = express.Router();
 const uuid = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v || '');
@@ -28,7 +31,7 @@ const boutique = (fn) => [requireAuth, (req, res, next) => { req.suite = () => r
 // ---- Boutique
 router.get('/boutiques/:shopId', boutique(async (req, res) => {
   const [livreurs, livraisons] = await Promise.all([
-    db.query(`SELECT l.id, l.actif, l.disponible, l.boutique_ok, l.candidature, u.prenom, u.nom, u.photo_profil_url, u.telephone, u.bio, u.ville_livreur AS ville,
+    db.query(`SELECT l.id, l.actif, l.disponible, l.boutique_ok, l.candidature, l.suspendu, l.fin_par, l.fin_motif, l.fin_refusee, (l.fin_le < NOW() - INTERVAL '7 days') AS fin_expiree, l.support_jeton IS NOT NULL AS au_support, u.prenom, u.nom, u.photo_profil_url, u.telephone, u.bio, u.ville_livreur AS ville,
               u.moyen_transport, to_char(u.date_naissance, 'DD/MM/YYYY') AS date_naissance, (${L.CHARGE})::int AS en_cours
               FROM shop_drivers l JOIN users u ON u.id = l.user_id WHERE l.shop_id = $1 ORDER BY l.created_at`, [req.params.shopId]),
     db.query(`SELECT d.order_id, d.driver_id, d.partie_le, o.statut FROM deliveries d JOIN orders o ON o.id = d.order_id
@@ -65,7 +68,8 @@ router.post('/boutiques/:shopId', boutique(async (req, res) => {
 }));
 
 router.delete('/boutiques/:shopId/:driverId', boutique(async (req, res) => {
-  await db.query(`DELETE FROM shop_drivers WHERE id = $1 AND shop_id = $2`, [req.params.driverId, req.params.shopId]);
+  const r = await db.query(`DELETE FROM shop_drivers WHERE id = $1 AND shop_id = $2 AND NOT actif`, [req.params.driverId, req.params.shopId]);
+  if (!r.rowCount) return refus(res, 409, 'Ce livreur collabore avec vous : envoyez une demande de fin.');
   await L.attribuer(req.params.shopId);
   res.json({ ok: true });
 }));
@@ -95,7 +99,7 @@ router.post('/boutiques/:shopId/commandes/:orderId', boutique(async (req, res) =
 // ---- Livreur : il n'accède qu'à ses propres livraisons
 router.get('/moi', requireAuth, route(async (req, res) => {
   const [boutiques, enCours, faites] = await Promise.all([
-    db.query(`SELECT l.id, l.actif, l.disponible, l.boutique_ok, l.candidature, l.shop_id, s.nom_boutique, s.ville FROM shop_drivers l JOIN shops s ON s.id = l.shop_id
+    db.query(`SELECT l.id, l.actif, l.disponible, l.boutique_ok, l.candidature, l.shop_id, l.suspendu, l.fin_par, l.fin_motif, l.fin_refusee, (l.fin_le < NOW() - INTERVAL '7 days') AS fin_expiree, l.support_jeton IS NOT NULL AS au_support, s.nom_boutique, s.ville FROM shop_drivers l JOIN shops s ON s.id = l.shop_id
               WHERE l.user_id = $1 ORDER BY l.created_at`, [req.userId]),
     // Coordonnées du client visibles uniquement pendant la livraison
     db.query(`SELECT o.id, o.statut, o.montant_total, o.adresse_livraison, o.note_client, o.position_lat, o.position_lng, d.partie_le,
@@ -104,7 +108,7 @@ router.get('/moi', requireAuth, route(async (req, res) => {
                      (SELECT string_agg(oi.quantite || ' × ' || p.nom, ', ') FROM order_items oi JOIN products p ON p.id = oi.product_id WHERE oi.order_id = o.id) AS articles
               FROM deliveries d JOIN shop_drivers l ON l.id = d.driver_id JOIN orders o ON o.id = d.order_id
               JOIN shops s ON s.id = d.shop_id JOIN users u ON u.id = o.client_id
-              WHERE l.user_id = $1 AND l.actif AND ${EN_COURS} ORDER BY d.created_at`, [req.userId]),
+              WHERE l.user_id = $1 AND l.actif AND NOT l.suspendu AND ${EN_COURS} ORDER BY d.created_at`, [req.userId]),
     db.query(`SELECT COUNT(*)::int AS n FROM deliveries d JOIN shop_drivers l ON l.id = d.driver_id JOIN orders o ON o.id = d.order_id
               WHERE l.user_id = $1 AND o.statut = 'livree'`, [req.userId]),
   ]);
@@ -116,7 +120,7 @@ router.post('/moi/boutiques/:driverId', requireAuth, route(async (req, res) => {
   const { accepter, disponible } = req.body;
   const args = [req.params.driverId, req.userId];
   let r;
-  if (accepter === false) r = await db.query(`DELETE FROM shop_drivers WHERE id = $1 AND user_id = $2 RETURNING shop_id`, args);
+  if (accepter === false) r = await db.query(`DELETE FROM shop_drivers WHERE id = $1 AND user_id = $2 AND NOT actif RETURNING shop_id`, args);
   else if (accepter === true) r = await db.query(`UPDATE shop_drivers SET actif = TRUE WHERE id = $1 AND user_id = $2 AND boutique_ok RETURNING shop_id`, args);
   else r = await db.query(`UPDATE shop_drivers SET disponible = $3 WHERE id = $1 AND user_id = $2 RETURNING shop_id`, [...args, Boolean(disponible)]);
   if (!r.rows[0]) return refus(res, 404, 'Introuvable.');
@@ -237,11 +241,58 @@ router.post('/boutiques/:shopId/candidatures/:driverId', boutique(async (req, re
   res.json({ ok: true });
 }));
 
+// ---- Fin de collaboration : une demande d'un côté, la réponse de l'autre
+router.post('/liens/:driverId', requireAuth, route(async (req, res) => {
+  const l = await C.lien(req.params.driverId);
+  const cote = l && (l.owner_id === req.userId ? 'boutique' : l.user_id === req.userId ? 'livreur' : null);
+  if (!cote || !l.actif) return refus(res, 404, 'Collaboration introuvable.');
+  const autre = cote === 'boutique' ? 'livreur' : 'boutique';
+  const motif = String(req.body.motif || '').trim().slice(0, 500);
+  const { action } = req.body;
+
+  if (action === 'suspendre' || action === 'reactiver') {
+    if (cote !== 'boutique') return refus(res, 403, 'Réservé à la boutique.');
+    await db.query(`UPDATE shop_drivers SET suspendu = $2 WHERE id = $1`, [l.id, action === 'suspendre']);
+    if (action === 'suspendre') await C.liberer(l.id, l.shop_id); else await L.attribuer(l.shop_id);
+    C.prevenir(l, 'livreur', 'Candidature : collaboration', `${l.nom_boutique} a ${action === 'suspendre' ? 'suspendu' : 'rétabli'} votre accès.`);
+  } else if (action === 'demander') {
+    if (l.fin_par) return refus(res, 409, 'Une demande est déjà en cours.');
+    if (!motif) return refus(res, 400, 'Indique le motif.');
+    await C.demanderFin(l, cote, motif);
+  } else if (action === 'annuler' && l.fin_par === cote && !l.support_jeton) {
+    await db.query(`UPDATE shop_drivers SET ${C.EFFACER_FIN} WHERE id = $1`, [l.id]);
+    await L.attribuer(l.shop_id);
+  } else if (action === 'refuser' && l.fin_par === autre) {
+    await db.query(`UPDATE shop_drivers SET fin_refusee = TRUE WHERE id = $1`, [l.id]);
+    C.prevenir(l, autre, 'Candidature : collaboration', 'Votre demande de fin a été refusée. Vous pouvez saisir le support.');
+  } else if (action === 'accepter' && l.fin_par === autre) {
+    if (l.en_cours > 0) return refus(res, 409, 'Des courses sont encore en cours : terminez-les ou réattribuez-les.');
+    await C.terminer(l);
+    C.prevenir(l, autre, 'Candidature : collaboration', 'La fin de collaboration est confirmée.');
+  } else if (action === 'support' && l.fin_par === cote) {
+    const attente = l.fin_refusee || Date.now() - new Date(l.fin_le) > 7 * 86400000;
+    if (!attente) return refus(res, 409, 'Attends une réponse (7 jours) avant de saisir le support.');
+    if (l.support_jeton) return refus(res, 409, 'Le support a déjà été saisi.');
+    if (!process.env.SUPPORT_EMAIL || !emailConfigure()) return refus(res, 503, 'Le support est momentanément indisponible.');
+    const jeton = crypto.randomBytes(32).toString('hex');
+    // Adresse fixée par le serveur (jamais par la requête), pour que le lien ne puisse pas être détourné
+    const lienPage = `${process.env.RENDER_EXTERNAL_URL || 'https://fasoka-backend.onrender.com'}/api/support/${jeton}`;
+    const texte = `Demande de fin de collaboration\nBoutique : ${l.nom_boutique}\nLivreur : ${l.prenom}\nDemandée par : ${cote}\n`
+      + `Motif : ${l.fin_motif}\nComplément : ${motif || '-'}\nRefusée : ${l.fin_refusee ? 'oui' : 'sans réponse'}\nCourses en cours : ${l.en_cours}\n\nDécider : ${lienPage}`;
+    const html = `<pre>${texte.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</pre><p><a href="${lienPage}">Ouvrir la page de décision</a></p>`;
+    await envoyerEmail({ to: process.env.SUPPORT_EMAIL, subject: 'FASOKA : demande au support', text: texte, html });
+    await db.query(`UPDATE shop_drivers SET support_jeton = $2 WHERE id = $1`, [l.id, C.empreinte(jeton)]);
+  } else {
+    return refus(res, 409, 'Action impossible.');
+  }
+  res.json({ ok: true });
+}));
+
 async function maLivraison(req) {
   const r = await db.query(
     `SELECT d.code, d.essais, d.partie_le, d.shop_id, o.statut, o.client_id FROM deliveries d
      JOIN shop_drivers l ON l.id = d.driver_id JOIN orders o ON o.id = d.order_id
-     WHERE d.order_id = $1 AND l.user_id = $2 AND l.actif`,
+     WHERE d.order_id = $1 AND l.user_id = $2 AND l.actif AND NOT l.suspendu`,
     [req.params.orderId, req.userId]
   );
   return r.rows[0];

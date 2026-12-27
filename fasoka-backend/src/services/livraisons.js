@@ -39,7 +39,14 @@ function preparer() {
       ALTER TABLE users ADD COLUMN IF NOT EXISTS est_livreur BOOLEAN NOT NULL DEFAULT FALSE;
       ALTER TABLE shops ADD COLUMN IF NOT EXISTS recherche_livreur BOOLEAN NOT NULL DEFAULT FALSE;
       ALTER TABLE shop_drivers ADD COLUMN IF NOT EXISTS boutique_ok BOOLEAN NOT NULL DEFAULT TRUE;
-      ALTER TABLE shop_drivers ADD COLUMN IF NOT EXISTS candidature BOOLEAN NOT NULL DEFAULT FALSE;`).catch((e) => { pret = null; throw e; });
+      ALTER TABLE shop_drivers ADD COLUMN IF NOT EXISTS candidature BOOLEAN NOT NULL DEFAULT FALSE;
+      ALTER TABLE shop_drivers ADD COLUMN IF NOT EXISTS suspendu BOOLEAN NOT NULL DEFAULT FALSE;
+      ALTER TABLE shop_drivers ADD COLUMN IF NOT EXISTS fin_par VARCHAR(10);
+      ALTER TABLE shop_drivers ADD COLUMN IF NOT EXISTS fin_motif TEXT;
+      ALTER TABLE shop_drivers ADD COLUMN IF NOT EXISTS fin_le TIMESTAMP;
+      ALTER TABLE shop_drivers ADD COLUMN IF NOT EXISTS fin_refusee BOOLEAN NOT NULL DEFAULT FALSE;
+      ALTER TABLE shop_drivers ADD COLUMN IF NOT EXISTS support_jeton VARCHAR(64);
+      ALTER TABLE shops ADD COLUMN IF NOT EXISTS supprimee_le TIMESTAMP;`).catch((e) => { pret = null; throw e; });
   }
   return pret;
 }
@@ -63,7 +70,7 @@ async function attribuer(shopId) {
     for (const { order_id: orderId } of attente.rows) {
       const libre = await client.query(
         `SELECT l.id, l.user_id FROM shop_drivers l
-         WHERE l.shop_id = $1 AND l.actif AND l.disponible AND (${CHARGE}) < ${MAX_EN_COURS}
+         WHERE l.shop_id = $1 AND l.actif AND l.disponible AND NOT l.suspendu AND l.fin_par IS NULL AND (${CHARGE}) < ${MAX_EN_COURS}
          ORDER BY l.created_at LIMIT 1`,
         [shopId]
       );

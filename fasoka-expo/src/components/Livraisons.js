@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ApiClient, ApiException } from '../api/apiClient';
 import Avatar from './messagerie/Avatar';
 import useEcrire from '../hooks/useEcrire';
+import { ActionsCollaboration } from './Collaboration';
 import { COLORS } from '../theme/colors';
 import { OMBRE } from '../theme/ombre';
 
@@ -24,7 +25,7 @@ export function GestionLivreurs({ shopId }) {
   }
 
   if (!d) return <Text style={styles.texte}>Chargement… (page réservée au propriétaire de la boutique)</Text>;
-  const actifs = d.livreurs.filter((l) => l.actif);
+  const actifs = d.livreurs.filter((l) => l.actif && !l.suspendu);
 
   return (
     <View style={styles.carte}>
@@ -55,9 +56,15 @@ export function GestionLivreurs({ shopId }) {
               <Ionicons name="chatbubble-ellipses" size={21} color={COLORS.marine} />
             </Pressable>
           ) : null}
-          <Pressable hitSlop={10} accessibilityLabel={`Retirer ${l.prenom}`} onPress={() => faire(() => ApiClient.delete(`/livraisons/boutiques/${shopId}/${l.id}`))}>
+          {!l.actif ? <Pressable hitSlop={10} accessibilityLabel={`Retirer ${l.prenom}`} onPress={() => faire(() => ApiClient.delete(`/livraisons/boutiques/${shopId}/${l.id}`))}>
             <Ionicons name="person-remove" size={20} color={COLORS.rouge} />
-          </Pressable>
+          </Pressable> : null}
+        </View>
+      ))}
+      {d.livreurs.filter((l) => l.actif).map((l) => (
+        <View key={`fin-${l.id}`} style={{ gap: 6 }}>
+          <Text style={styles.nom}>Collaboration avec {l.prenom}</Text>
+          <ActionsCollaboration lien={l} cote="boutique" onFait={charger} />
         </View>
       ))}
       {d.livreurs.length < d.max ? (

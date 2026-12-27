@@ -3,6 +3,7 @@ import { View, Text, TextInput, ScrollView, TouchableOpacity, ActivityIndicator,
 import * as ImagePicker from 'expo-image-picker';
 import Avatar from '../../components/messagerie/Avatar';
 import { Ionicons } from '@expo/vector-icons';
+import { SuppressionEspace } from '../../components/Collaboration';
 import { COLORS } from '../../theme/colors';
 import { OMBRE } from '../../theme/ombre';
 import { ApiClient, ApiException } from '../../api/apiClient';
@@ -173,6 +174,7 @@ export default function MaBoutiqueScreen({ onRetour }) {
           <TouchableOpacity style={[styles.bouton, enregistrement && { opacity: 0.7 }]} onPress={enregistrer} disabled={enregistrement} accessibilityRole="button">
             {enregistrement ? <ActivityIndicator color={COLORS.noir} /> : <Text style={styles.boutonTexte}>Enregistrer</Text>}
           </TouchableOpacity>
+          <SuppressionEspace chemin={`/gestion/boutiques/${maBoutique.id}/supprimer`} libelle="Supprimer ma boutique" onSupprime={() => setMaBoutique(null)} />
         </>
       )}
     </ScrollView>
