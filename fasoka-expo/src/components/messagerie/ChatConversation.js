@@ -20,6 +20,7 @@ import MenuActions from '../MenuActions';
 import ProfilInterlocuteur from './ProfilInterlocuteur';
 import BarreSelection from './BarreSelection';
 import useRetourEnArriere from '../../hooks/useRetourEnArriere';
+import { useNotifications } from '../../context/NotificationsContext';
 
 const LONGUEUR_MAX = 2000;
 const TAILLE_MAX_FICHIER = 10 * 1024 * 1024; // 10 Mo, comme sur le serveur
@@ -79,6 +80,9 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
   const { rafraichirNonLus } = useMessagerie();
 
   const [messages, setMessages] = useState([]);
+  const { consulter } = useNotifications();
+  // Discussion ouverte (et à chaque nouveau message affiché) : ses notifications sont lues
+  useEffect(() => { if (actif) consulter('message', cote, [conversation.id]); }, [conversation.id, cote, actif, messages.length]);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState(null);
   const [plus, setPlus] = useState(false); // vrai s'il existe des messages plus anciens

@@ -72,6 +72,8 @@ export default function ClientHomeScreen({ navigation, route }) {
   const termeRef = useRef('');
   const filtresRef = useRef(FILTRES_VIDES);
   const vueRef = useRef(null);
+  const defilement = useRef(null);
+  const [loin, setLoin] = useState(false); // on a défilé vers le bas
   vueRef.current = vue;
   const entreeRecherche = useRef(false); // vrai si une entrée a été ajoutée à l'historique du navigateur (recherche active)
 
@@ -311,6 +313,9 @@ export default function ClientHomeScreen({ navigation, route }) {
   return (
     <View style={styles.page}>
       <ScrollView
+        ref={defilement}
+        onScroll={(e) => setLoin(e.nativeEvent.contentOffset.y > 500)}
+        scrollEventThrottle={64}
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: espaceBarre }}
         keyboardShouldPersistTaps="handled"
@@ -440,6 +445,17 @@ export default function ClientHomeScreen({ navigation, route }) {
         </View>
       </ScrollView>
 
+      {loin ? (
+        <TouchableOpacity
+          style={styles.enHaut}
+          onPress={() => defilement.current?.scrollTo({ y: 0, animated: true })}
+          accessibilityRole="button"
+          accessibilityLabel="Revenir en haut"
+        >
+          <Ionicons name="arrow-up" size={20} color={COLORS.blanc} />
+        </TouchableOpacity>
+      ) : null}
+
       <PanneauFiltres visible={filtresOuverts} filtres={filtres} categories={categories} villes={villes} onAppliquer={appliquerFiltres} onFermer={() => setFiltresOuverts(false)} />
       <PanneauCategories visible={categoriesOuvertes} categories={categories} active={filtres.categorie} onChoisir={choisirCategorie} onFermer={() => setCategoriesOuvertes(false)} />
 
@@ -487,6 +503,7 @@ export default function ClientHomeScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
+  enHaut: { position: 'absolute', top: 10, alignSelf: 'center', width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.marine, borderWidth: 2, borderColor: COLORS.blanc, alignItems: 'center', justifyContent: 'center', elevation: 6, shadowColor: COLORS.marine, shadowOpacity: 0.3, shadowRadius: 6, shadowOffset: { width: 0, height: 3 } },
   page: { flex: 1, backgroundColor: COLORS.fond },
   contenu: { width: '100%', maxWidth: 1400, alignSelf: 'center', paddingTop: 2 },
   salutation: { marginBottom: 14 },

@@ -16,7 +16,7 @@ export default function FenetrePanier() {
 
   function acheter(boutique, produit) {
     fermer();
-    navigation.navigate('Panier', { boutique, produit });
+    navigation.navigate('Panier', { boutique, produit, direct: undefined });
   }
 
   return (

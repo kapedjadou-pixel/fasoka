@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useEffect, useCallback, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, StyleSheet, RefreshControl } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
@@ -17,6 +17,7 @@ import { dateHeure } from './format';
 import { useEspaceBarre } from '../../theme/barre';
 import { NoterCommande } from '../Avis';
 import { SuiviLivraison } from '../Livraisons';
+import { useNotifications } from '../../context/NotificationsContext';
 
 function Bloc({ titre, children }) {
   return (
@@ -33,6 +34,8 @@ function Bloc({ titre, children }) {
 export default function DetailCommande({ orderId, cote, onRetour, onMaj, onContacter }) {
   const espaceBarre = useEspaceBarre();
   const [commande, setCommande] = useState(null);
+  const { consulter } = useNotifications();
+  useEffect(() => { consulter('commande', cote, [orderId]); }, [orderId, cote, commande?.statut]);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState(null);
   const [enCours, setEnCours] = useState(false);

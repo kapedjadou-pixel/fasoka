@@ -1,8 +1,10 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, TextInput, ScrollView, Linking } from 'react-native';
 import { ApiClient, ApiException } from '../../api/apiClient';
 import useActualisation from '../../hooks/useActualisation';
 import useEcrire from '../../hooks/useEcrire';
+import { useIsFocused } from '@react-navigation/native';
+import { useNotifications } from '../../context/NotificationsContext';
 import { COLORS } from '../../theme/colors';
 import { Bouton, styles, fcfa, numero } from './commun';
 
@@ -20,6 +22,10 @@ export default function CoursesLivreur() {
     .then(([m, t]) => { setDonnees(m); setHistorique(t.historique); })
     .catch((e) => setMessage(e instanceof ApiException ? e.message : 'Connexion impossible.')), []);
   useActualisation(charger, 15000, true);
+  // Courses affichées à l'écran : leurs notifications sont lues
+  const { consulter } = useNotifications();
+  const affiche = useIsFocused();
+  useEffect(() => { if (affiche) consulter('commande', 'livreur', donnees.livraisons.map((l) => l.id)); }, [affiche, donnees]);
 
   async function agir(chemin, corps) {
     setMessage(null);

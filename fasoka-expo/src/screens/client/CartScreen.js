@@ -25,7 +25,16 @@ const MODES = [
 // mobile n'est pas encore disponible.
 export default function CartScreen({ navigation, route }) {
   const espaceBarre = useEspaceBarre();
-  const { items: tout, changerQuantite, supprimer } = useCart();
+  const panier = useCart();
+  // Achat direct : un seul produit, tenu à part du panier
+  const direct = route?.params?.direct;
+  const [lignesDirectes, setLignesDirectes] = useState([]);
+  useEffect(() => { setLignesDirectes(direct ? [{ product: direct.product, qte: direct.qte }] : []); }, [direct?.cle]);
+  const tout = direct ? lignesDirectes : panier.items;
+  const changerQuantite = direct
+    ? (id, qte) => setLignesDirectes((l) => l.flatMap((i) => (i.product.id !== id ? [i] : qte > 0 ? [{ ...i, qte: Math.min(qte, Number(i.product.stock_quantite) || qte) }] : [])))
+    : panier.changerQuantite;
+  const supprimer = direct ? (id) => setLignesDirectes((l) => l.filter((i) => i.product.id !== id)) : panier.supprimer;
   // Commande en cours : une seule boutique, et un seul produit si l'on a touché « Acheter »
   const { boutique, produit } = route?.params || {};
   const shopId = boutique || tout[0]?.product.shop_id;
@@ -60,6 +69,8 @@ export default function CartScreen({ navigation, route }) {
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState(null);
   const [confirmation, setConfirmation] = useState(null); // commande envoyée
+  // Un nouvel achat ne doit pas afficher l'ancienne confirmation
+  useEffect(() => { setConfirmation(null); setErreur(null); }, [direct?.cle]);
   const [viderOuvert, setViderOuvert] = useState(false);
 
   const cleAdresse = user ? `fasoka_adresse_livraison_${user.id}` : null;
@@ -298,7 +309,7 @@ export default function CartScreen({ navigation, route }) {
   return (
     <ScrollView style={styles.page} contentContainerStyle={{ paddingBottom: espaceBarre }} keyboardShouldPersistTaps="handled">
       <View style={styles.contenu}>
-        <Text style={styles.titrePage}>Mon panier</Text>
+        <Text style={styles.titrePage}>{direct ? 'Ma commande' : 'Mon panier'}</Text>
         {large ? (
           <View style={{ flexDirection: 'row', gap: 16, alignItems: 'flex-start' }}>
             <View style={{ flex: 1.6 }}>{articles}{reception}{paiement}</View>

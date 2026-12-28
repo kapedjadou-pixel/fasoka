@@ -35,6 +35,17 @@ router.post('/gerer', requireAuth, route(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// Élément consulté directement (discussion, commande) : ses notifications passent à « lu »
+router.post('/consultees', requireAuth, route(async (req, res) => {
+  const cibles = (Array.isArray(req.body.cibles) ? req.body.cibles : []).map(String).slice(0, 100);
+  const types = req.body.type === 'message' ? ['message'] : ['commande', 'livraison', 'avis', 'paiement'];
+  const r = await db.query(
+    `UPDATE notifications SET lu = TRUE WHERE user_id = $1 AND NOT lu AND cote = $2 AND type = ANY($3) AND cible->>'id' = ANY($4)`,
+    [req.userId, String(req.body.cote || ''), types, cibles]
+  );
+  res.json({ modifiees: r.rowCount });
+}));
+
 router.post('/lues', requireAuth, route(async (req, res) => {
   const id = /^\d+$/.test(String(req.body.id || '')) ? req.body.id : null;
   await db.query(`UPDATE notifications SET lu = TRUE WHERE user_id = $1 AND ($2::bigint IS NULL OR id = $2)`, [req.userId, id]);

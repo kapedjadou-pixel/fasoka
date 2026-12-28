@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const db = require('../config/database');
+const { classer } = require('../services/similarite');
 const { isUuid } = require('../middleware/auth');
 const { SELECT_PRODUIT, GROUPE_PRODUIT } = require('../services/produitsSql');
 
@@ -318,14 +319,14 @@ async function suggestions(req, res, next) {
   }
 }
 
-// GET /api/products/:productId/similaires - Produits de la même catégorie (en stock), les plus vendus d'abord.
+// GET /api/products/:productId/similaires - Même catégorie (en stock) et nom proche, du plus ressemblant au moins ressemblant.
 // Un produit sans catégorie n'a pas de produits similaires : la liste est vide.
 async function similaires(req, res, next) {
   try {
     const { productId } = req.params;
     if (!isUuid(productId)) return res.status(404).json({ error: 'Produit introuvable.' });
 
-    const base = await db.query(`SELECT categorie FROM products WHERE id = $1 AND actif = TRUE`, [productId]);
+    const base = await db.query(`SELECT categorie, nom, prix FROM products WHERE id = $1 AND actif = TRUE`, [productId]);
     if (base.rows.length === 0) return res.status(404).json({ error: 'Produit introuvable.' });
     const categorie = base.rows[0].categorie;
     if (!categorie || !categorie.trim()) return res.json([]);
@@ -335,10 +336,10 @@ async function similaires(req, res, next) {
        WHERE p.actif = TRUE AND p.id <> $1 AND p.categorie = $2 AND p.stock_quantite > 0
        ${GROUPE_PRODUIT}
        ORDER BY v.ventes_30j DESC, p.created_at DESC
-       LIMIT 10`,
+       LIMIT 200`,
       [productId, categorie]
     );
-    res.json(result.rows);
+    res.json(classer(base.rows[0], result.rows));
   } catch (err) {
     next(err);
   }

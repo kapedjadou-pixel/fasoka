@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS } from '../theme/colors';
 import { OMBRE } from '../theme/ombre';
 import { ApiClient } from '../api/apiClient';
-import { useAjoutPanier } from '../context/CartContext';
+import { useAjoutPanier, useCart } from '../context/CartContext';
 import { useFavoris } from '../context/FavorisContext';
 import VisionneusePhotos from './VisionneusePhotos';
 import BandeauFavoris from './BandeauFavoris';
@@ -37,6 +37,7 @@ export default function ProductDetail({ produit, maBoutiqueId, onFermer, onConta
   const [quantite, setQuantite] = useState(1);
   const [ajoute, setAjoute] = useState(false);
   const { demanderAjout, modale: modaleAjout } = useAjoutPanier();
+  const { setAchatDirect } = useCart();
   const { estFavori, basculer } = useFavoris();
   const [visionneuse, setVisionneuse] = useState(null); // numéro de la photo ouverte en grand
   const [similaires, setSimilaires] = useState([]);
@@ -80,9 +81,10 @@ export default function ProductDetail({ produit, maBoutiqueId, onFermer, onConta
     demanderAjout({ ...p, images: photos }, quantiteEffective, () => setAjoute(true));
   }
 
-  // « Acheter » : ajoute le produit puis ouvre le panier (pas de paiement en ligne : on paie à la réception)
+  // « Acheter » : ouvre directement la commande de ce produit, sans modifier le panier (pas de paiement en ligne : on paie à la réception)
   function acheter() {
-    demanderAjout({ ...p, images: photos }, quantiteEffective, () => onVoirPanier());
+    setAchatDirect({ product: { ...p, images: photos }, qte: quantiteEffective, cle: Date.now() });
+    onVoirPanier(); // ferme la fiche ; la page de commande s'ouvre ensuite
   }
 
   return (

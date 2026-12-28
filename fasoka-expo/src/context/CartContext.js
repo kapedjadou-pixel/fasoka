@@ -33,6 +33,7 @@ export function CartProvider({ children }) {
   const [items, setItems] = useState([]); // { product, qte }
   const [shopId, setShopId] = useState(null);
   const [panierOuvert, setPanierOuvert] = useState(false);
+  const [achatDirect, setAchatDirect] = useState(null); // « Acheter » depuis une fiche produit
   const [cleChargee, setCleChargee] = useState(null); // clé de stockage dont le contenu a été lu
 
   // Lecture du panier enregistré au démarrage ou quand le compte change
@@ -120,7 +121,7 @@ export function CartProvider({ children }) {
   }, [cleChargee, items.length]);
 
   return (
-    <CartContext.Provider value={{ panierOuvert, setPanierOuvert, items, shopId, ajouter, changerQuantite, supprimer, vider, total, nombreArticles }}>
+    <CartContext.Provider value={{ achatDirect, setAchatDirect, panierOuvert, setPanierOuvert, items, shopId, ajouter, changerQuantite, supprimer, vider, total, nombreArticles }}>
       {children}
     </CartContext.Provider>
   );

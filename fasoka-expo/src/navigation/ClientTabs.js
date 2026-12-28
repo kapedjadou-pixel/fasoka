@@ -112,6 +112,14 @@ function TitreMarque() {
 // de la navigation (`state.index`) et reproduit le comportement standard des onglets :
 // événement « tabPress » (utilisé par l'écran d'accueil), navigation vers l'écran, appui long.
 export function BarreOnglets({ state, descriptors, navigation, insets, onSelectClient, onSelectBoutique }) {
+  const { achatDirect, setAchatDirect, setPanierOuvert } = useCart();
+  useEffect(() => {
+    if (!achatDirect || !state.routeNames.includes('Panier')) return;
+    setPanierOuvert(false);
+    navigation.navigate('Panier', { direct: achatDirect, boutique: undefined, produit: undefined });
+    setAchatDirect(null);
+  }, [achatDirect]);
+
   // Clic sur une notification : on ouvre le bon onglet (la racine a déjà choisi le bon espace)
   const { cible, consommer } = useNotifications();
   const espace = state.routeNames.includes('LivreurAccueil') ? 'livreur' : state.routeNames.includes('Accueil') ? 'client' : 'boutique';
