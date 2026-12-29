@@ -59,6 +59,13 @@ async function initialiserMessagerie() {
   // Pièces jointes : photos, vocaux, documents
   await db.query(`ALTER TABLE messages ADD COLUMN IF NOT EXISTS type VARCHAR(10) NOT NULL DEFAULT 'texte'`);
   await db.query(`ALTER TABLE messages ADD COLUMN IF NOT EXISTS ondes VARCHAR(60)`);
+  // Réponses, modifications, réactions, transferts et épinglage
+  for (const colonne of ['reponse_a BIGINT', 'reponse_extrait VARCHAR(140)', 'modifie_le TIMESTAMP', 'maj_le TIMESTAMP',
+    "reactions JSONB NOT NULL DEFAULT '{}'", 'transfere BOOLEAN NOT NULL DEFAULT FALSE']) {
+    await db.query(`ALTER TABLE messages ADD COLUMN IF NOT EXISTS ${colonne}`);
+  }
+  await db.query(`ALTER TABLE conversations ADD COLUMN IF NOT EXISTS client_epingle BOOLEAN NOT NULL DEFAULT FALSE`);
+  await db.query(`ALTER TABLE conversations ADD COLUMN IF NOT EXISTS boutique_epingle BOOLEAN NOT NULL DEFAULT FALSE`);
   // Suppressions : masquage par côté (discussion ou message) et suppression pour tous
   await db.query(`ALTER TABLE conversations ADD COLUMN IF NOT EXISTS client_masque BIGINT NOT NULL DEFAULT 0`);
   await db.query(`ALTER TABLE conversations ADD COLUMN IF NOT EXISTS boutique_masque BIGINT NOT NULL DEFAULT 0`);
@@ -124,7 +131,7 @@ function coteValide(cote) {
 }
 
 const COLONNES_MESSAGE =
-  'id, type, expediteur, contenu, piece_jointe_url, nom_fichier, type_mime, taille_octets, duree_secondes, largeur, hauteur, created_at, supprime, ondes';
+  'id, type, expediteur, contenu, piece_jointe_url, nom_fichier, type_mime, taille_octets, duree_secondes, largeur, hauteur, created_at, supprime, ondes, reponse_a, reponse_extrait, modifie_le, reactions, transfere';
 
 // Charge une conversation : qui est le client, quelle boutique, si la personne connectée est le client et/ou
 // membre de la boutique, où en sont les coches, et si l'autre côté est « en ligne »
@@ -235,6 +242,12 @@ function formaterMessage(ligne, cote) {
     largeur: ligne.largeur === null || ligne.largeur === undefined ? null : Number(ligne.largeur),
     hauteur: ligne.hauteur === null || ligne.hauteur === undefined ? null : Number(ligne.hauteur),
     ondes: ligne.supprime ? null : ligne.ondes || null,
+    supprime: Boolean(ligne.supprime),
+    reponse: ligne.reponse_a ? { id: Number(ligne.reponse_a), extrait: ligne.reponse_extrait } : null,
+    modifie: Boolean(ligne.modifie_le) && !ligne.supprime,
+    reactions: ligne.supprime ? [] : Object.values(ligne.reactions || {}),
+    ma_reaction: (ligne.reactions || {})[cote] || null,
+    transfere: Boolean(ligne.transfere) && !ligne.supprime,
     created_at: ligne.created_at,
     est_moi: ligne.expediteur === cote,
   };
@@ -285,7 +298,7 @@ async function ouvrirConversation(req, res, next) {
 async function listerConversationsClient(req, res, next) {
   try {
     const result = await db.query(
-      `SELECT c.id, c.shop_id,
+      `SELECT c.client_epingle AS epingle, c.id, c.shop_id,
               CASE WHEN c.genre = 'course' THEN l.prenom || ' · Livreur' ELSE s.nom_boutique END AS titre,
               CASE WHEN c.genre = 'course' THEN l.photo_profil_url ELSE s.logo_url END AS avatar,
               lm.contenu AS dernier_contenu, lm.expediteur AS dernier_expediteur, lm.type AS dernier_type,
@@ -316,7 +329,7 @@ async function listerConversationsBoutique(req, res, next) {
   try {
     const result = await db.query(
       `SELECT c.id, c.shop_id,
-              COALESCE(NULLIF(TRIM(u.prenom || ' ' || u.nom), ''), 'Client') || CASE WHEN c.genre = 'equipe' THEN ' · Livreur' ELSE '' END AS titre,
+              c.boutique_epingle AS epingle, COALESCE(NULLIF(TRIM(u.prenom || ' ' || u.nom), ''), 'Client') || CASE WHEN c.genre = 'equipe' THEN ' · Livreur' ELSE '' END AS titre,
               u.photo_profil_url AS avatar,
               lm.contenu AS dernier_contenu, lm.expediteur AS dernier_expediteur, lm.type AS dernier_type,
               lm.nom_fichier AS dernier_nom_fichier, lm.duree_secondes AS dernier_duree, c.dernier_message_le,
@@ -390,7 +403,11 @@ async function listerMessages(req, res, next) {
     if (!avant) await marquerCommeLu(conversation.id, cote);
 
     const supprimes = await db.query(`SELECT id FROM messages WHERE conversation_id = $1 AND supprime`, [conversation.id]);
+    // Messages modifiés récemment (texte ou réaction) pendant que la discussion est ouverte
+    const maj = await db.query(
+      `SELECT ${COLONNES_MESSAGE} FROM messages WHERE conversation_id = $1 AND maj_le > NOW() - INTERVAL '3 minutes' ${visible}`, [conversation.id]);
     res.json({
+      maj: maj.rows.map((l) => formaterMessage(l, cote)),
       supprimes: supprimes.rows.map((r) => String(r.id)),
       conversation: decrire(conversation, cote),
       messages: result.rows.map((ligne) => formaterMessage(ligne, cote)),
@@ -403,13 +420,16 @@ async function listerMessages(req, res, next) {
 }
 
 // Enregistre le message et remonte la conversation en haut de la liste, en un seul ordre SQL (tout ou rien)
-async function enregistrerMessage({ conversationId, cote, userId, contenu, pieceJointe }) {
+async function enregistrerMessage({ conversationId, cote, userId, contenu, pieceJointe, reponseA }) {
   const p = pieceJointe || {};
   const result = await db.query(
     `WITH nouveau AS (
        INSERT INTO messages (conversation_id, expediteur, auteur_id, contenu,
-                             type, piece_jointe_url, nom_fichier, type_mime, taille_octets, duree_secondes, largeur, hauteur, ondes)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+                             type, piece_jointe_url, nom_fichier, type_mime, taille_octets, duree_secondes, largeur, hauteur, ondes, reponse_a, reponse_extrait)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
+         (SELECT id FROM messages WHERE id = $14 AND conversation_id = $1 AND NOT supprime),
+         (SELECT LEFT(COALESCE(NULLIF(contenu, ''), CASE type WHEN 'image' THEN 'Photo' WHEN 'audio' THEN 'Message vocal' ELSE nom_fichier END), 140)
+            FROM messages WHERE id = $14 AND conversation_id = $1 AND NOT supprime))
        RETURNING ${COLONNES_MESSAGE}
      ), maj AS (
        UPDATE conversations SET dernier_message_le = NOW() WHERE id = $1
@@ -419,6 +439,7 @@ async function enregistrerMessage({ conversationId, cote, userId, contenu, piece
       conversationId, cote, userId, contenu,
       p.type || 'texte', p.url || null, p.nomFichier || null, p.typeMime || null,
       p.taille || null, p.duree || null, p.largeur || null, p.hauteur || null, p.ondes || null,
+      /^\d{1,18}$/.test(String(reponseA || '')) ? reponseA : null,
     ]
   );
   notifierMessage(conversationId, cote, result.rows[0]);
@@ -446,7 +467,7 @@ async function envoyerMessage(req, res, next) {
     }
     if (!(await peutEcrire(conversation))) return res.status(403).json({ error: FERME });
 
-    const ligne = await enregistrerMessage({ conversationId: conversation.id, cote, userId: req.userId, contenu: texte });
+    const ligne = await enregistrerMessage({ conversationId: conversation.id, cote, userId: req.userId, contenu: texte, reponseA: req.body.reponse_a });
     effacerEcriture(conversation.id, cote);
     res.status(201).json(formaterMessage(ligne, cote));
   } catch (err) {
@@ -493,6 +514,7 @@ async function envoyerPieceJointe(req, res, next) {
       cote,
       userId: req.userId,
       contenu: legende,
+      reponseA: req.body.reponse_a,
       pieceJointe: {
         type: classe.type,
         url: resultat.secure_url,
@@ -597,7 +619,7 @@ async function nonLus(req, res, next) {
 async function listerConversationsLivreur(req, res, next) {
   try {
     const result = await db.query(
-      `SELECT c.id, c.shop_id, x.cote,
+      `SELECT CASE WHEN x.cote = 'client' THEN c.client_epingle ELSE c.boutique_epingle END AS epingle, c.id, c.shop_id, x.cote,
               CASE WHEN c.genre = 'equipe' THEN s.nom_boutique ELSE u.prenom || ' · Client' END AS titre,
               CASE WHEN c.genre = 'equipe' THEN s.logo_url ELSE u.photo_profil_url END AS avatar,
               lm.contenu AS dernier_contenu, lm.type AS dernier_type, lm.nom_fichier AS dernier_nom_fichier,
@@ -670,6 +692,7 @@ async function ouvrirAvecLivreur(req, res, next) {
 }
 
 module.exports = {
+  peutEcrire, formaterMessage, enregistrerMessage, decrire,
   listerConversationsLivreur,
   ouvrirAvecLivreur,
   chargerConversation, estAutorise,

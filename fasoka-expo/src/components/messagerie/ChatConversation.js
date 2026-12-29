@@ -23,6 +23,11 @@ import useRetourEnArriere from '../../hooks/useRetourEnArriere';
 import { useNotifications } from '../../context/NotificationsContext';
 import Ondes from './Ondes';
 import PanneauEmojis from './PanneauEmojis';
+import { useAuth } from '../../context/AuthContext';
+import { useBrouillons, ecrireBrouillon } from './brouillons';
+import copier, { copiePossible } from './copier';
+import { Recherche, Transfert } from './Outils';
+import LecteurAudio from './LecteurAudio';
 
 const LONGUEUR_MAX = 2000;
 const TAILLE_MAX_FICHIER = 10 * 1024 * 1024; // 10 Mo, comme sur le serveur
@@ -105,7 +110,25 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
   const dernierSignal = useRef(0);
 
   const chemin = `/messagerie/conversations/${conversation.id}`;
-  const enregistreur = useEnregistreurVocal({ surDureeMax: () => envoyerVocal() });
+  const { user } = useAuth();
+  const cleBrouillon = `${user?.id}:${cote}:${conversation.id}`;
+  const lireBrouillon = useBrouillons();
+  const vocalGarde = lireBrouillon(cleBrouillon)?.vocal;
+  const enregistreur = useEnregistreurVocal({ cle: cleBrouillon, surDureeMax: () => envoyerVocal() });
+  const [reponse, setReponse] = useState(null); // message auquel on répond
+  const [edition, setEdition] = useState(null); // message en cours de modification
+  const [outil, setOutil] = useState(null); // 'recherche' | 'transfert'
+  // Le brouillon de texte est repris à l'ouverture, puis enregistré à chaque frappe
+  const texteGarde = lireBrouillon(cleBrouillon)?.texte;
+  const repris = useRef(false);
+  useEffect(() => {
+    if (!repris.current && texteGarde && !texte) { repris.current = true; setTexte(texteGarde); }
+  }, [texteGarde]);
+  const saisir = (t) => {
+    repris.current = true;
+    setTexte(t);
+    if (!edition) ecrireBrouillon(cleBrouillon, { texte: t });
+  };
 
   // Numéro du dernier message enregistré : sert à ne demander au serveur que les nouveautés
   useEffect(() => {
@@ -129,6 +152,7 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
       setMessages((prec) => fusionner(prec, donnees.messages));
       setPlus(donnees.il_y_en_a_plus);
       marquerSupprimes(donnees.supprimes);
+      appliquerMaj(donnees.maj);
       appliquerEtatAutreCote(donnees);
       setErreur(null);
       rafraichirNonLus();
@@ -195,17 +219,55 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
 
   // Envoi « optimiste » d'un texte : le message apparaît tout de suite, puis est confirmé par le serveur.
   // En cas d'échec il reste affiché avec « Non envoyé » : toucher le message pour réessayer.
-  async function envoyer(contenuBrut, idExistant) {
+  function appliquerMaj(maj) {
+    if (!maj?.length) return;
+    const nouveaux = new Map(maj.map((m) => [m.id, m]));
+    setMessages((prec) => prec.map((x) => nouveaux.get(x.id) || x));
+  }
+
+  const changer = (id, champs) => setMessages((prec) => prec.map((x) => (x.id === id ? { ...x, ...champs } : x)));
+  const signalerErreur = (e) => setAlerte(e instanceof ApiException ? e.message : 'Connexion impossible.');
+  const base = `/gestion/conversations/${conversation.id}`;
+
+  async function reagir(m, emoji) {
+    setSelection([]);
+    const choix = m.ma_reaction === emoji ? '' : emoji;
+    try {
+      await ApiClient.post(`${base}/messages/${m.id}/reaction`, { cote, emoji: choix });
+      const autres = (m.reactions || []).filter((r, i, l) => !(r === m.ma_reaction && l.indexOf(r) === i));
+      changer(m.id, { ma_reaction: choix || null, reactions: choix ? [...autres, choix] : autres });
+    } catch (e) { signalerErreur(e); }
+  }
+
+  async function transferer(vers) {
+    const ids = selection;
+    setOutil(null);
+    setSelection([]);
+    try {
+      await ApiClient.post(`${base}/transferer`, { cote, ids, vers });
+      setAlerte('Message transféré.');
+    } catch (e) { signalerErreur(e); }
+  }
+
+  function allerAu(id) {
+    setOutil(null);
+    const index = lignes.findIndex((l) => l.m?.id === id);
+    if (index < 0) return setAlerte('Touchez « Voir les messages précédents » pour atteindre ce message.');
+    suivreFin.current = false;
+    liste.current?.scrollToIndex({ index, viewPosition: 0.5 });
+  }
+
+  async function envoyer(contenuBrut, idExistant, citation) {
     const contenu = String(contenuBrut).trim();
     if (!contenu) return;
     const idTemporaire = idExistant || 'tmp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
     suivreFin.current = true;
     setMessages((prec) => [
       ...prec.filter((m) => m.id !== idTemporaire),
-      { id: idTemporaire, type: 'texte', expediteur: cote, contenu, est_moi: true, created_at: new Date().toISOString(), envoi: true },
+      { id: idTemporaire, type: 'texte', expediteur: cote, contenu, est_moi: true, created_at: new Date().toISOString(), envoi: true, reponse: citation || null },
     ]);
     try {
-      const enregistre = await ApiClient.post(`${chemin}/messages`, { cote, contenu });
+      const enregistre = await ApiClient.post(`${chemin}/messages`, { cote, contenu, reponse_a: citation?.id });
       setMessages((prec) => fusionner(prec.filter((m) => m.id !== idTemporaire), [enregistre]));
     } catch (e) {
       marquerEchec(idTemporaire, e);
@@ -220,12 +282,12 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
       ...prec.filter((m) => m.id !== idTemporaire),
       {
         id: idTemporaire, type, expediteur: cote, contenu: '', est_moi: true, created_at: new Date().toISOString(),
-        envoi: true, uriLocale: fichier.uri, nom_fichier: fichier.name, taille_octets: fichier.taille || null,
+        envoi: true, reponse: fichier.citation || null, uriLocale: fichier.uri, nom_fichier: fichier.name, taille_octets: fichier.taille || null,
         duree_secondes: duree || null, ondes: fichier.ondes || null, fichierLocal: fichier,
       },
     ]);
     try {
-      const enregistre = await ApiClient.uploadFichier(`${chemin}/pieces-jointes`, { cote, duree, ondes: fichier.ondes }, fichier);
+      const enregistre = await ApiClient.uploadFichier(`${chemin}/pieces-jointes`, { cote, duree, ondes: fichier.ondes, reponse_a: fichier.citation?.id }, fichier);
       setMessages((prec) => fusionner(prec.filter((m) => m.id !== idTemporaire), [enregistre]));
     } catch (e) {
       marquerEchec(idTemporaire, e);
@@ -244,15 +306,38 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
 
   function reessayer(m) {
     if (m.fichierLocal) envoyerFichier(m.fichierLocal, m.type, m.duree_secondes, m.id);
-    else envoyer(m.contenu, m.id);
+    else envoyer(m.contenu, m.id, m.reponse);
   }
 
-  function surEnvoi() {
+  const citationDe = (m) => m && { id: m.id, extrait: m.contenu || (m.type === 'audio' ? 'Message vocal' : m.type === 'image' ? 'Photo' : m.nom_fichier) };
+
+  async function surEnvoi() {
     if (!texte.trim()) return;
     const aEnvoyer = texte;
     setTexte('');
     setHauteurSaisie(HAUTEUR_SAISIE_MIN);
-    envoyer(aEnvoyer);
+    if (edition) {
+      const m = edition;
+      setEdition(null);
+      try {
+        await ApiClient.post(`${base}/messages/${m.id}/modifier`, { cote, contenu: aEnvoyer });
+        changer(m.id, { contenu: aEnvoyer.trim(), modifie: true });
+      } catch (e) { signalerErreur(e); }
+      return;
+    }
+    ecrireBrouillon(cleBrouillon, { texte: '' });
+    const citation = citationDe(reponse);
+    setReponse(null);
+    envoyer(aEnvoyer, undefined, citation);
+  }
+
+  async function envoyerVocalGarde() {
+    const v = vocalGarde;
+    ecrireBrouillon(cleBrouillon, { vocal: null });
+    const web = Platform.OS === 'web';
+    const citation = citationDe(reponse);
+    setReponse(null);
+    envoyerFichier({ uri: v.uri, name: web ? 'vocal.webm' : 'vocal.m4a', type: web ? 'audio/webm' : 'audio/mp4', ondes: v.ondes, citation }, 'audio', v.duree);
   }
 
   // Ordinateur : Entrée envoie le message, Maj + Entrée passe à la ligne
@@ -327,8 +412,10 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
       return;
     }
     const web = Platform.OS === 'web';
+    ecrireBrouillon(cleBrouillon, { vocal: null });
+    setReponse(null);
     envoyerFichier(
-      { uri: resultat.uri, name: web ? 'vocal.webm' : 'vocal.m4a', type: web ? 'audio/webm' : 'audio/mp4', ondes: resultat.ondes },
+      { uri: resultat.uri, name: web ? 'vocal.webm' : 'vocal.m4a', type: web ? 'audio/webm' : 'audio/mp4', ondes: resultat.ondes, citation: citationDe(reponse) },
       'audio',
       resultat.duree
     );
@@ -356,6 +443,17 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
   useRetourEnArriere(enSelection, () => setSelection([]));
   const choisis = messages.filter((x) => selection.includes(x.id));
   const [profilOuvert, setProfilOuvert] = useState(false);
+
+  const unSeul = choisis.length === 1 ? choisis[0] : null;
+  const actions = [];
+  if (unSeul && !unSeul.supprime) {
+    actions.push({ icone: 'arrow-undo', libelle: 'Répondre', onPress: () => { setReponse(unSeul); setEdition(null); setSelection([]); } });
+    if (copiePossible && unSeul.contenu) actions.push({ icone: 'copy', libelle: 'Copier', onPress: () => { copier(unSeul.contenu); setSelection([]); } });
+    if (unSeul.est_moi && unSeul.type === 'texte' && !unSeul.transfere && Date.now() - new Date(unSeul.created_at) < 15 * 60000) {
+      actions.push({ icone: 'pencil', libelle: 'Modifier', onPress: () => { setEdition(unSeul); setReponse(null); setTexte(unSeul.contenu); setSelection([]); } });
+    }
+  }
+  if (choisis.length && choisis.every((m) => !m.supprime)) actions.push({ icone: 'arrow-redo', libelle: 'Transférer', onPress: () => setOutil('transfert') });
 
   async function supprimerSelection(pourTous) {
     const ids = selection;
@@ -418,7 +516,22 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top + 56 : 0}
     >
-      {enSelection ? <BarreSelection nombre={selection.length} onAnnuler={() => setSelection([])} onSupprimer={() => setConfirmer(true)} /> : null}
+      {enSelection ? (
+        <>
+          <BarreSelection nombre={selection.length} actions={actions} onAnnuler={() => setSelection([])} onSupprimer={() => setConfirmer(true)} />
+          {unSeul && !unSeul.supprime ? (
+            <View style={styles.rangeeReactions}>
+              {['👍', '❤️', '😂', '😮', '😢', '🙏'].map((e) => (
+                <TouchableOpacity key={e} onPress={() => reagir(unSeul, e)} style={[styles.reaction, unSeul.ma_reaction === e && { backgroundColor: COLORS.fond }]}>
+                  <Text style={{ fontSize: 24 }}>{e}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          ) : null}
+        </>
+      ) : null}
+      {outil === 'recherche' ? <Recherche conversationId={conversation.id} cote={cote} onFermer={() => setOutil(null)} onChoisir={allerAu} /> : null}
+      {outil === 'transfert' ? <Transfert conversationId={conversation.id} cote={cote} onFermer={() => setOutil(null)} onChoisir={transferer} /> : null}
       <View style={styles.entete}>
         <TouchableOpacity
           onPress={onRetour}
@@ -439,6 +552,9 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
             </Text>
           ) : null}
         </View>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => setOutil('recherche')} style={{ padding: 8 }} accessibilityLabel="Rechercher dans la discussion">
+          <Ionicons name="search" size={21} color={COLORS.marine} />
         </TouchableOpacity>
       </View>
 
@@ -503,6 +619,7 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
               </TouchableOpacity>
             ) : null
           }
+          onScrollToIndexFailed={({ index, averageItemLength }) => liste.current?.scrollToOffset({ offset: index * averageItemLength })}
           ListEmptyComponent={
             <View style={styles.centre}>
               <Ionicons name="chatbubble-ellipses-outline" size={40} color={COLORS.gris} />
@@ -541,7 +658,27 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
         </View>
       ) : null}
 
-      {enregistreur.actif ? (
+      {reponse || edition ? (
+        <View style={styles.bandeauCitation}>
+          <Ionicons name={edition ? 'pencil' : 'arrow-undo'} size={18} color={COLORS.marine} />
+          <Text numberOfLines={2} style={styles.bandeauCitationTexte}>{edition ? 'Modification du message' : citationDe(reponse).extrait}</Text>
+          <TouchableOpacity accessibilityLabel="Annuler" onPress={() => { if (edition) setTexte(lireBrouillon(cleBrouillon)?.texte || ''); setEdition(null); setReponse(null); }}>
+            <Ionicons name="close" size={20} color={COLORS.gris} />
+          </TouchableOpacity>
+        </View>
+      ) : null}
+
+      {!enregistreur.actif && vocalGarde?.uri ? (
+        <View style={styles.barreSaisie}>
+          <TouchableOpacity onPress={() => ecrireBrouillon(cleBrouillon, { vocal: null })} style={styles.boutonRond} accessibilityLabel="Supprimer le brouillon vocal">
+            <Ionicons name="trash-outline" size={22} color={COLORS.rouge} />
+          </TouchableOpacity>
+          <View style={{ flex: 1, paddingHorizontal: 6 }}><LecteurAudio key={vocalGarde.uri} uri={vocalGarde.uri} duree={vocalGarde.duree} ondes={vocalGarde.ondes} /></View>
+          <TouchableOpacity onPress={envoyerVocalGarde} style={styles.boutonEnvoi} accessibilityLabel="Envoyer le message vocal">
+            <Ionicons name="send" size={18} color={COLORS.noir} />
+          </TouchableOpacity>
+        </View>
+      ) : enregistreur.actif ? (
         <View style={styles.barreSaisie}>
           <TouchableOpacity
             onPress={enregistreur.annuler}
@@ -556,6 +693,14 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
             <Text style={styles.chrono}>{dureeLisible(enregistreur.secondes)}</Text>
             <Ondes niveaux={enregistreur.niveaux.length ? enregistreur.niveaux : [1]} />
           </View>
+          <TouchableOpacity onPress={enregistreur.basculerPause} style={styles.boutonRond} accessibilityRole="button" accessibilityLabel={enregistreur.enPause ? 'Reprendre' : 'Pause'}>
+            <Ionicons name={enregistreur.enPause ? 'mic' : 'pause'} size={23} color={COLORS.rouge} />
+          </TouchableOpacity>
+          {enregistreur.enPause ? (
+            <TouchableOpacity onPress={enregistreur.reecouter} style={styles.boutonRond} accessibilityRole="button" accessibilityLabel="Arrêter et réécouter">
+              <Ionicons name="headset" size={22} color={COLORS.marine} />
+            </TouchableOpacity>
+          ) : null}
           <TouchableOpacity
             onPress={envoyerVocal}
             style={styles.boutonEnvoi}
@@ -580,7 +725,7 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
             style={[styles.saisie, { height: texte ? hauteurSaisie : HAUTEUR_SAISIE_MIN }, Platform.OS === 'web' && { outlineStyle: 'none' }]}
             value={texte}
             onChangeText={(t) => {
-              setTexte(t);
+              saisir(t);
               if (t.trim()) signaler('texte');
             }}
             placeholder="Écrivez votre message…"
@@ -627,7 +772,7 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
         </View>
       )}
       {emojis && !enregistreur.actif ? (
-        <PanneauEmojis onChoisir={(e) => setTexte((t) => (t.length + e.length <= LONGUEUR_MAX ? t + e : t))} />
+        <PanneauEmojis onChoisir={(e) => { if (texte.length + e.length <= LONGUEUR_MAX) saisir(texte + e); }} />
       ) : null}
       {texte.length > LONGUEUR_MAX - 200 ? (
         <Text style={styles.compteur}>{texte.length} / {LONGUEUR_MAX}</Text>
@@ -639,6 +784,10 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
 }
 
 const styles = StyleSheet.create({
+  bandeauCitation: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: COLORS.fond, borderLeftWidth: 4, borderLeftColor: COLORS.marine },
+  bandeauCitationTexte: { flex: 1, fontSize: 13, color: COLORS.marine },
+  rangeeReactions: { flexDirection: 'row', justifyContent: 'space-around', backgroundColor: COLORS.blanc, paddingVertical: 6 },
+  reaction: { padding: 6, borderRadius: 20 },
   champArrondi: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', backgroundColor: COLORS.fond, borderRadius: 24, marginRight: 6 },
   page: { flex: 1, backgroundColor: COLORS.creme },
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },

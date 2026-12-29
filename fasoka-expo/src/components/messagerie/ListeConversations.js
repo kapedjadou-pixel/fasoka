@@ -11,6 +11,8 @@ import { useEspaceBarre } from '../../theme/barre';
 import MenuActions from '../MenuActions';
 import BarreSelection from './BarreSelection';
 import useRetourEnArriere from '../../hooks/useRetourEnArriere';
+import { useAuth } from '../../context/AuthContext';
+import { useBrouillons } from './brouillons';
 
 // Liste des discussions. `cote` : 'client' (mes discussions avec des boutiques) ou 'boutique' (discussions avec
 // les clients de la boutique `shopId`). `actif` : vrai quand l'écran est affiché (l'actualisation s'arrête sinon).
@@ -22,6 +24,21 @@ export default function ListeConversations({ cote, shopId, onOuvrir, actif = tru
   const [selection, setSelection] = useState([]); // discussions choisies (appui long puis clics)
   const [confirmer, setConfirmer] = useState(false);
   const enSelection = selection.length > 0;
+  const { user } = useAuth();
+  const lireBrouillon = useBrouillons();
+  const brouillonDe = (c) => lireBrouillon(`${user?.id}:${c.cote || cote}:${c.id}`);
+
+  async function epingler() {
+    const choisies = (conversations || []).filter((c) => selection.includes(c.id));
+    const valeur = !choisies.every((c) => c.epingle);
+    setSelection([]);
+    try {
+      for (const c of choisies) await ApiClient.post(`/gestion/conversations/${c.id}/epingler`, { cote: c.cote || cote, epingle: valeur });
+    } catch (e) {
+      setErreur(e instanceof ApiException ? e.message : 'Action impossible.');
+    }
+    charger();
+  }
   const basculer = (id) => setSelection((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   useRetourEnArriere(enSelection, () => setSelection([]));
 
@@ -87,8 +104,10 @@ export default function ListeConversations({ cote, shopId, onOuvrir, actif = tru
         <View style={styles.milieu}>
           <Text numberOfLines={1} style={[styles.titre, nonLus > 0 && { color: COLORS.noir }]}>{item.titre}</Text>
           <Text numberOfLines={1} style={[styles.apercu, nonLus > 0 && styles.apercuNonLu]}>
-            {item.dernier_est_moi ? 'Vous : ' : ''}
-            {apercuMessage({
+            {item.dernier_est_moi && !brouillonDe(item) ? 'Vous : ' : ''}
+            {brouillonDe(item) ? (
+              <Text style={{ color: COLORS.rouge, fontWeight: '800' }}>Brouillon : {brouillonDe(item).texte || 'vocal'}</Text>
+            ) : apercuMessage({
               type: item.dernier_type,
               contenu: item.dernier_contenu,
               nom_fichier: item.dernier_nom_fichier,
@@ -97,6 +116,7 @@ export default function ListeConversations({ cote, shopId, onOuvrir, actif = tru
           </Text>
         </View>
         <View style={styles.droite}>
+          {item.epingle ? <Ionicons name="pin" size={14} color={COLORS.marine} /> : null}
           <Text style={[styles.heure, nonLus > 0 && { color: COLORS.rouge, fontWeight: '700' }]}>
             {horodatageListe(item.dernier_message_le)}
           </Text>
@@ -112,9 +132,10 @@ export default function ListeConversations({ cote, shopId, onOuvrir, actif = tru
 
   return (
     <View style={{ flex: 1 }}>
-      {enSelection ? <BarreSelection nombre={selection.length} onAnnuler={() => setSelection([])} onSupprimer={() => setConfirmer(true)} /> : null}
+      {enSelection ? <BarreSelection nombre={selection.length} actions={[{ icone: 'pin', libelle: 'Épingler', onPress: epingler }]} onAnnuler={() => setSelection([])} onSupprimer={() => setConfirmer(true)} /> : null}
     <FlatList
-      data={conversations}
+      // Épinglées d'abord, puis celles qui ont un brouillon
+      data={[...conversations].sort((a, b) => (b.epingle - a.epingle) || (Boolean(brouillonDe(b)) - Boolean(brouillonDe(a))))}
       keyExtractor={(item) => item.id}
       renderItem={ligne}
       contentContainerStyle={conversations.length === 0 ? { flexGrow: 1, paddingBottom: espaceBarre } : { paddingBottom: espaceBarre }}

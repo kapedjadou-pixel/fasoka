@@ -3,7 +3,7 @@ const bcrypt = require('bcrypt');
 const crypto = require('crypto');
 const db = require('../config/database');
 const { requireAuth } = require('../middleware/auth');
-const { chargerConversation, estAutorise } = require('../controllers/messagerieController');
+const { chargerConversation, estAutorise, peutEcrire, enregistrerMessage } = require('../controllers/messagerieController');
 const { envoyerEmail, emailConfigure } = require('../services/emailService');
 const { notifierAvis } = require('../services/notifications');
 const { preparer } = require('../services/comptes');
@@ -42,13 +42,100 @@ router.post('/conversations/:id/messages/:messageId/supprimer', requireAuth, rou
     return res.json({ ok: true });
   }
   const maj = await db.query(
-    `UPDATE messages SET supprime = TRUE, type = 'texte', contenu = 'Message supprimé', piece_jointe_url = NULL, nom_fichier = NULL
+    `UPDATE messages SET supprime = TRUE, reactions = '{}', type = 'texte', contenu = 'Message supprimé', piece_jointe_url = NULL, nom_fichier = NULL
      WHERE id = $1 AND conversation_id = $2 AND expediteur = $3`,
     [...valeurs, x.cote]
   );
   if (!maj.rowCount) return refus(res, 403, 'Seul l’expéditeur peut supprimer ce message pour tous.');
   await db.query(`DELETE FROM notifications WHERE type = 'message' AND NOT lu AND cible->>'id' = $1`, [x.c.id]).catch(() => {});
+  await db.query(`UPDATE messages SET reponse_extrait = 'Message supprimé' WHERE reponse_a = $1 AND conversation_id = $2`, valeurs);
   res.json({ ok: true });
+}));
+
+const idMessage = (v) => /^\d{1,18}$/.test(String(v));
+
+router.post('/conversations/:id/messages/:messageId/modifier', requireAuth, route(async (req, res) => {
+  const x = await conversationDe(req);
+  const contenu = String(req.body.contenu || '').trim().slice(0, 2000);
+  if (!x || !idMessage(req.params.messageId) || !contenu) return refus(res, 400, 'Modification impossible.');
+  if (!(await peutEcrire(x.c))) return refus(res, 403, 'Discussion fermée.');
+  const r = await db.query(
+    `UPDATE messages SET contenu = $4, modifie_le = NOW(), maj_le = NOW()
+     WHERE id = $1 AND conversation_id = $2 AND expediteur = $3 AND type = 'texte' AND NOT supprime AND NOT transfere
+       AND created_at > NOW() - INTERVAL '15 minutes'`,
+    [req.params.messageId, x.c.id, x.cote, contenu]
+  );
+  if (!r.rowCount) return refus(res, 403, 'Un message se modifie pendant 15 minutes après l’envoi.');
+  res.json({ ok: true });
+}));
+
+router.post('/conversations/:id/messages/:messageId/reaction', requireAuth, route(async (req, res) => {
+  const x = await conversationDe(req);
+  const emoji = String(req.body.emoji || '').slice(0, 8);
+  if (!x || !idMessage(req.params.messageId)) return refus(res, 404, 'Message introuvable.');
+  // Une réaction par côté ; vide = retirée
+  await db.query(
+    `UPDATE messages SET reactions = CASE WHEN $4 = '' THEN reactions - $3 ELSE jsonb_set(reactions, ARRAY[$3], to_jsonb($4::text)) END, maj_le = NOW()
+     WHERE id = $1 AND conversation_id = $2 AND NOT supprime`,
+    [req.params.messageId, x.c.id, x.cote, emoji]
+  );
+  res.json({ ok: true });
+}));
+
+router.post('/conversations/:id/epingler', requireAuth, route(async (req, res) => {
+  const x = await conversationDe(req);
+  if (!x) return refus(res, 404, 'Conversation introuvable.');
+  await db.query(`UPDATE conversations SET ${x.cote}_epingle = $2 WHERE id = $1`, [x.c.id, Boolean(req.body.epingle)]);
+  res.json({ ok: true });
+}));
+
+router.get('/conversations/:id/recherche', requireAuth, route(async (req, res) => {
+  const x = await conversationDe(req);
+  const q = String(req.query.q || '').trim().slice(0, 80).replace(/[\\%_]/g, '\\$&');
+  if (!x || q.length < 2) return res.json([]);
+  const r = await db.query(
+    `SELECT id, contenu, expediteur = $3 AS est_moi, created_at FROM messages
+     WHERE conversation_id = $1 AND NOT supprime AND NOT masque_${x.cote} AND id > $4 AND contenu ILIKE $2 ORDER BY id DESC LIMIT 50`,
+    [x.c.id, `%${q}%`, x.cote, x.c[`${x.cote}_masque`]]
+  );
+  res.json(r.rows);
+}));
+
+// Discussions vers lesquelles on peut transférer, dans le même espace
+router.get('/conversations/:id/destinations', requireAuth, route(async (req, res) => {
+  const x = await conversationDe(req);
+  if (!x) return refus(res, 404, 'Conversation introuvable.');
+  const filtre = x.cote === 'client' ? ['c.client_id = $1', req.userId]
+    : x.c.genre === 'course' ? ['c.livreur_id = $1', req.userId] : [`c.genre <> 'course' AND c.shop_id = $1`, x.c.shop_id];
+  const r = await db.query(
+    `SELECT c.id, CASE WHEN $2 = 'boutique' THEN u.prenom ELSE CASE WHEN c.genre = 'course' THEN l.prenom ELSE s.nom_boutique END END AS titre
+     FROM conversations c JOIN shops s ON s.id = c.shop_id JOIN users u ON u.id = c.client_id LEFT JOIN users l ON l.id = c.livreur_id
+     WHERE ${filtre[0]} ORDER BY c.dernier_message_le DESC NULLS LAST LIMIT 30`,
+    [filtre[1], x.cote]
+  );
+  res.json(r.rows.filter((d) => d.id !== x.c.id));
+}));
+
+router.post('/conversations/:id/transferer', requireAuth, route(async (req, res) => {
+  const x = await conversationDe(req);
+  const ids = (Array.isArray(req.body.ids) ? req.body.ids : []).filter(idMessage).slice(0, 20);
+  const dest = await chargerConversation(req.body.vers, req.userId);
+  if (!x || !dest || !estAutorise(dest, x.cote)) return refus(res, 404, 'Conversation introuvable.');
+  if (!(await peutEcrire(dest))) return refus(res, 403, 'Cette discussion est fermée.');
+  const sources = await db.query(
+    `SELECT contenu, type, piece_jointe_url, nom_fichier, type_mime, taille_octets, duree_secondes, largeur, hauteur, ondes
+     FROM messages WHERE conversation_id = $1 AND id = ANY($2::bigint[]) AND NOT supprime AND NOT masque_${x.cote} AND id > $3 ORDER BY id`,
+    [x.c.id, ids, x.c[`${x.cote}_masque`]]
+  );
+  for (const m of sources.rows) {
+    const copie = await enregistrerMessage({
+      conversationId: dest.id, cote: x.cote, userId: req.userId, contenu: m.contenu,
+      pieceJointe: { type: m.type, url: m.piece_jointe_url, nomFichier: m.nom_fichier, typeMime: m.type_mime,
+        taille: m.taille_octets, duree: m.duree_secondes, largeur: m.largeur, hauteur: m.hauteur, ondes: m.ondes },
+    });
+    await db.query(`UPDATE messages SET transfere = TRUE WHERE id = $1`, [copie.id]);
+  }
+  res.json({ ok: true, nombre: sources.rows.length });
 }));
 
 // Profil de l'interlocuteur (jamais de téléphone ni d'email)

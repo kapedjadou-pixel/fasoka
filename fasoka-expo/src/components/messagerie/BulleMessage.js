@@ -39,6 +39,11 @@ export default function BulleMessage({ m, statut, onReessayer, onOuvrirPhoto, on
           m.echec && styles.bulleEchec,
         ]}
       >
+        {m.transfere ? <Text style={styles.mention}>↪ Transféré</Text> : null}
+        {m.reponse ? (
+          <View style={styles.citation}><Text numberOfLines={2} style={styles.citationTexte}>{m.reponse.extrait || 'Message'}</Text></View>
+        ) : null}
+
         {m.type === 'image' && urlPhoto ? (
           <TouchableOpacity
             activeOpacity={0.9}
@@ -85,7 +90,7 @@ export default function BulleMessage({ m, statut, onReessayer, onOuvrirPhoto, on
         ) : null}
 
         <View style={styles.pied}>
-          <Text style={styles.heureMessage}>{m.echec ? 'Non envoyé' : m.envoi ? 'Envoi…' : heureCourte(m.created_at)}</Text>
+          <Text style={styles.heureMessage}>{m.echec ? 'Non envoyé' : m.envoi ? 'Envoi…' : `${m.modifie ? 'modifié · ' : ''}${heureCourte(m.created_at)}`}</Text>
           {statut ? (
             <View style={{ marginLeft: 4 }}>
               <Coches statut={statut} />
@@ -93,12 +98,17 @@ export default function BulleMessage({ m, statut, onReessayer, onOuvrirPhoto, on
           ) : null}
         </View>
       </TouchableOpacity>
+      {m.reactions?.length ? <View style={styles.reactions}><Text style={{ fontSize: 13 }}>{m.reactions.join(' ')}</Text></View> : null}
       {m.echec ? <Text style={styles.erreurMessage}>{m.messageEchec} Touchez le message pour réessayer.</Text> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  mention: { fontSize: 11, fontStyle: 'italic', color: 'rgba(14,42,110,0.55)', marginBottom: 2 },
+  citation: { borderLeftWidth: 3, borderLeftColor: COLORS.marine, backgroundColor: 'rgba(14,42,110,0.08)', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4, marginBottom: 4 },
+  citationTexte: { fontSize: 12.5, color: COLORS.marine },
+  reactions: { marginTop: -4, marginHorizontal: 8, backgroundColor: COLORS.blanc, borderRadius: 10, paddingHorizontal: 6, borderWidth: 1, borderColor: '#ECE9E2' },
   ligneMessage: { marginVertical: 3, maxWidth: '100%' },
   alignDroite: { alignItems: 'flex-end' },
   alignGauche: { alignItems: 'flex-start' },

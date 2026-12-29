@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
+import { viderBrouillons } from '../components/messagerie/brouillons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ApiClient } from '../api/apiClient';
 import { API_BASE_URL } from '../api/config';
@@ -106,6 +107,7 @@ export function AuthProvider({ children }) {
   }, [mettreAJourUtilisateur]);
 
   const deconnexion = useCallback(async () => {
+    viderBrouillons();
     await AsyncStorage.removeItem('auth_token');
     await AsyncStorage.removeItem('auth_user');
     setUser(null);
