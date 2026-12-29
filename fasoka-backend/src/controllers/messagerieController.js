@@ -58,6 +58,7 @@ async function initialiserMessagerie() {
 
   // Pièces jointes : photos, vocaux, documents
   await db.query(`ALTER TABLE messages ADD COLUMN IF NOT EXISTS type VARCHAR(10) NOT NULL DEFAULT 'texte'`);
+  await db.query(`ALTER TABLE messages ADD COLUMN IF NOT EXISTS ondes VARCHAR(60)`);
   // Suppressions : masquage par côté (discussion ou message) et suppression pour tous
   await db.query(`ALTER TABLE conversations ADD COLUMN IF NOT EXISTS client_masque BIGINT NOT NULL DEFAULT 0`);
   await db.query(`ALTER TABLE conversations ADD COLUMN IF NOT EXISTS boutique_masque BIGINT NOT NULL DEFAULT 0`);
@@ -123,7 +124,7 @@ function coteValide(cote) {
 }
 
 const COLONNES_MESSAGE =
-  'id, type, expediteur, contenu, piece_jointe_url, nom_fichier, type_mime, taille_octets, duree_secondes, largeur, hauteur, created_at, supprime';
+  'id, type, expediteur, contenu, piece_jointe_url, nom_fichier, type_mime, taille_octets, duree_secondes, largeur, hauteur, created_at, supprime, ondes';
 
 // Charge une conversation : qui est le client, quelle boutique, si la personne connectée est le client et/ou
 // membre de la boutique, où en sont les coches, et si l'autre côté est « en ligne »
@@ -233,6 +234,7 @@ function formaterMessage(ligne, cote) {
     duree_secondes: ligne.duree_secondes === null || ligne.duree_secondes === undefined ? null : Number(ligne.duree_secondes),
     largeur: ligne.largeur === null || ligne.largeur === undefined ? null : Number(ligne.largeur),
     hauteur: ligne.hauteur === null || ligne.hauteur === undefined ? null : Number(ligne.hauteur),
+    ondes: ligne.supprime ? null : ligne.ondes || null,
     created_at: ligne.created_at,
     est_moi: ligne.expediteur === cote,
   };
@@ -406,8 +408,8 @@ async function enregistrerMessage({ conversationId, cote, userId, contenu, piece
   const result = await db.query(
     `WITH nouveau AS (
        INSERT INTO messages (conversation_id, expediteur, auteur_id, contenu,
-                             type, piece_jointe_url, nom_fichier, type_mime, taille_octets, duree_secondes, largeur, hauteur)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+                             type, piece_jointe_url, nom_fichier, type_mime, taille_octets, duree_secondes, largeur, hauteur, ondes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
        RETURNING ${COLONNES_MESSAGE}
      ), maj AS (
        UPDATE conversations SET dernier_message_le = NOW() WHERE id = $1
@@ -416,7 +418,7 @@ async function enregistrerMessage({ conversationId, cote, userId, contenu, piece
     [
       conversationId, cote, userId, contenu,
       p.type || 'texte', p.url || null, p.nomFichier || null, p.typeMime || null,
-      p.taille || null, p.duree || null, p.largeur || null, p.hauteur || null,
+      p.taille || null, p.duree || null, p.largeur || null, p.hauteur || null, p.ondes || null,
     ]
   );
   notifierMessage(conversationId, cote, result.rows[0]);
@@ -498,6 +500,7 @@ async function envoyerPieceJointe(req, res, next) {
         typeMime: String(req.file.mimetype).split(';')[0].trim().toLowerCase().slice(0, 100),
         taille: req.file.size,
         duree,
+        ondes: classe.type === 'audio' && /^\d{10,60}$/.test(req.body.ondes || '') ? req.body.ondes : null,
         largeur: classe.type === 'image' ? resultat.width : null,
         hauteur: classe.type === 'image' ? resultat.height : null,
       },

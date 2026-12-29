@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View, Text, TextInput, FlatList, TouchableOpacity, ActivityIndicator,
+  View, Text, TextInput, FlatList, TouchableOpacity, Keyboard, ActivityIndicator,
   KeyboardAvoidingView, Platform, StyleSheet, Alert, Pressable
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -21,6 +21,8 @@ import ProfilInterlocuteur from './ProfilInterlocuteur';
 import BarreSelection from './BarreSelection';
 import useRetourEnArriere from '../../hooks/useRetourEnArriere';
 import { useNotifications } from '../../context/NotificationsContext';
+import Ondes from './Ondes';
+import PanneauEmojis from './PanneauEmojis';
 
 const LONGUEUR_MAX = 2000;
 const TAILLE_MAX_FICHIER = 10 * 1024 * 1024; // 10 Mo, comme sur le serveur
@@ -88,6 +90,7 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
   const [plus, setPlus] = useState(false); // vrai s'il existe des messages plus anciens
   const [chargementPlus, setChargementPlus] = useState(false);
   const [texte, setTexte] = useState(brouillon);
+  const [emojis, setEmojis] = useState(false);
   const [hauteurSaisie, setHauteurSaisie] = useState(HAUTEUR_SAISIE_MIN);
   const [presence, setPresence] = useState(null); // { en_ligne, vu_le } de l'autre côté
   const [pointeurs, setPointeurs] = useState({ lu: 0, recu: 0 }); // jusqu'où l'autre côté a reçu / lu
@@ -218,11 +221,11 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
       {
         id: idTemporaire, type, expediteur: cote, contenu: '', est_moi: true, created_at: new Date().toISOString(),
         envoi: true, uriLocale: fichier.uri, nom_fichier: fichier.name, taille_octets: fichier.taille || null,
-        duree_secondes: duree || null, fichierLocal: fichier,
+        duree_secondes: duree || null, ondes: fichier.ondes || null, fichierLocal: fichier,
       },
     ]);
     try {
-      const enregistre = await ApiClient.uploadFichier(`${chemin}/pieces-jointes`, { cote, duree }, fichier);
+      const enregistre = await ApiClient.uploadFichier(`${chemin}/pieces-jointes`, { cote, duree, ondes: fichier.ondes }, fichier);
       setMessages((prec) => fusionner(prec.filter((m) => m.id !== idTemporaire), [enregistre]));
     } catch (e) {
       marquerEchec(idTemporaire, e);
@@ -325,7 +328,7 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
     }
     const web = Platform.OS === 'web';
     envoyerFichier(
-      { uri: resultat.uri, name: web ? 'vocal.webm' : 'vocal.m4a', type: web ? 'audio/webm' : 'audio/mp4' },
+      { uri: resultat.uri, name: web ? 'vocal.webm' : 'vocal.m4a', type: web ? 'audio/webm' : 'audio/mp4', ondes: resultat.ondes },
       'audio',
       resultat.duree
     );
@@ -551,7 +554,7 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
           <View style={styles.enregistrement}>
             <View style={styles.pointRouge} />
             <Text style={styles.chrono}>{dureeLisible(enregistreur.secondes)}</Text>
-            <Text style={styles.enregistrementTexte}>Enregistrement…</Text>
+            <Ondes niveaux={enregistreur.niveaux.length ? enregistreur.niveaux : [1]} />
           </View>
           <TouchableOpacity
             onPress={envoyerVocal}
@@ -564,16 +567,17 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
         </View>
       ) : (
         <View style={styles.barreSaisie}>
+          <View style={styles.champArrondi}>
           <TouchableOpacity
-            onPress={() => setMenuOuvert((v) => !v)}
+            onPress={() => { setMenuOuvert(false); if (!emojis) Keyboard.dismiss(); setEmojis((v) => !v); }}
             style={styles.boutonRond}
             accessibilityRole="button"
-            accessibilityLabel="Joindre une photo ou un document"
+            accessibilityLabel="Emojis"
           >
-            <Ionicons name={menuOuvert ? 'close' : 'attach'} size={26} color={COLORS.gris} />
+            <Ionicons name={emojis ? 'close' : 'happy-outline'} size={24} color={COLORS.gris} />
           </TouchableOpacity>
           <TextInput
-            style={[styles.saisie, { height: hauteurSaisie }, Platform.OS === 'web' && { outlineStyle: 'none' }]}
+            style={[styles.saisie, { height: texte ? hauteurSaisie : HAUTEUR_SAISIE_MIN }, Platform.OS === 'web' && { outlineStyle: 'none' }]}
             value={texte}
             onChangeText={(t) => {
               setTexte(t);
@@ -583,15 +587,24 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
             placeholderTextColor={COLORS.gris}
             multiline
             maxLength={LONGUEUR_MAX}
-            onFocus={() => setMenuOuvert(false)}
+            onFocus={() => { setMenuOuvert(false); setEmojis(false); }}
             onContentSizeChange={(e) =>
               setHauteurSaisie(
-                Math.min(HAUTEUR_SAISIE_MAX, Math.max(HAUTEUR_SAISIE_MIN, Math.ceil(e.nativeEvent.contentSize.height) + 14))
+                Math.min(HAUTEUR_SAISIE_MAX, Math.max(HAUTEUR_SAISIE_MIN, Math.ceil(e.nativeEvent.contentSize.height) + (Platform.OS === 'web' ? 0 : 14)))
               )
             }
             onKeyPress={surTouche}
             accessibilityLabel="Votre message"
           />
+          <TouchableOpacity
+            onPress={() => { setEmojis(false); setMenuOuvert((v) => !v); }}
+            style={styles.boutonRond}
+            accessibilityRole="button"
+            accessibilityLabel="Joindre une photo ou un document"
+          >
+            <Ionicons name={menuOuvert ? 'close' : 'attach'} size={26} color={COLORS.gris} />
+          </TouchableOpacity>
+          </View>
           {peutEnvoyer ? (
             <TouchableOpacity
               onPress={surEnvoi}
@@ -613,6 +626,9 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
           )}
         </View>
       )}
+      {emojis && !enregistreur.actif ? (
+        <PanneauEmojis onChoisir={(e) => setTexte((t) => (t.length + e.length <= LONGUEUR_MAX ? t + e : t))} />
+      ) : null}
       {texte.length > LONGUEUR_MAX - 200 ? (
         <Text style={styles.compteur}>{texte.length} / {LONGUEUR_MAX}</Text>
       ) : null}
@@ -623,6 +639,7 @@ export default function ChatConversation({ conversation, cote, onRetour, brouill
 }
 
 const styles = StyleSheet.create({
+  champArrondi: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', backgroundColor: COLORS.fond, borderRadius: 24, marginRight: 6 },
   page: { flex: 1, backgroundColor: COLORS.creme },
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
   videTexte: { fontSize: 14, color: COLORS.gris, marginTop: 10, textAlign: 'center', lineHeight: 20, maxWidth: 300 },
@@ -685,9 +702,9 @@ const styles = StyleSheet.create({
   boutonRond: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
   saisie: {
     flex: 1,
-    backgroundColor: COLORS.creme,
+    backgroundColor: 'transparent',
     borderRadius: 20,
-    paddingHorizontal: 14,
+    paddingHorizontal: 4,
     paddingTop: 10,
     paddingBottom: 10,
     fontSize: 15,
@@ -703,7 +720,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  enregistrement: { flex: 1, flexDirection: 'row', alignItems: 'center', height: 42, paddingLeft: 6 },
+  enregistrement: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, height: 42, paddingHorizontal: 6 },
   pointRouge: { width: 10, height: 10, borderRadius: 5, backgroundColor: COLORS.rouge, marginRight: 8 },
   chrono: { fontSize: 16, fontWeight: '700', color: COLORS.noir, marginRight: 10 },
   enregistrementTexte: { fontSize: 13, color: COLORS.gris },

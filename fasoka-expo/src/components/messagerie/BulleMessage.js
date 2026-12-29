@@ -55,7 +55,7 @@ export default function BulleMessage({ m, statut, onReessayer, onOuvrirPhoto, on
           </TouchableOpacity>
         ) : null}
 
-        {m.type === 'audio' && sourceAudio ? <LecteurAudio uri={sourceAudio} duree={m.duree_secondes} /> : null}
+        {m.type === 'audio' && sourceAudio ? <LecteurAudio uri={sourceAudio} duree={m.duree_secondes} ondes={m.ondes} /> : null}
 
         {m.type === 'document' ? (
           <TouchableOpacity
